@@ -1,0 +1,16 @@
+# Dataset layout
+
+Give each dataset its own folder. Under real/, group the original images by class. The folder name is the class label.
+
+datasets/
+└── demo/
+    ├── real/
+    │   ├── cat/       (cat photos)
+    │   └── dog/       (dog photos)
+    └── synthetic/     (optional)
+        ├── cat/       (generated cat images)
+        └── dog/       (generated dog images)
+
+Use the same class names under synthetic/. The loader splits real images into training and test sets. Set synthetic_data=True to add generated images to training only.
+
+Pass datasets/demo to the loader. To switch datasets, pass the path to another folder with the same layout.
