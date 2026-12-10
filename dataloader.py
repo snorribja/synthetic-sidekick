@@ -9,7 +9,7 @@ from torchvision.datasets import ImageFolder
 class DataLoader:
     def __init__(self, dataset_dir, device):
         self.dataset_dir = Path(dataset_dir)
-        self.model, self.preprocess = clip.load("ViT-B/16", device=device)
+        self.model, self.preprocess = clip.load("ViT-B/16", device=device, download_root="models/clip")
 
     def get_data(self, test_size=0.2, train_size=None, synthetic_data=False, rs=116, batch_size=32):
         real = ImageFolder(self.dataset_dir / "real", transform=self.preprocess)

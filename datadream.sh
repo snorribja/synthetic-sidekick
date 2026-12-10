@@ -6,10 +6,12 @@ epochs=${EPOCHS:-200}
 common=(--dataset=custom --n_template=1 --fewshot_seed=seed0 "--n_shot=$shots")
 case "${1:-}" in
   download)
+    python -c "import clip; clip.load('ViT-B/16', device='cpu', download_root='models/clip')"
     exec hf download sd2-community/stable-diffusion-2-1 \
       --revision bb2154823665391b4fb29b0b9cf82a198964ee05 --local-dir models/sd2.1 \
-      --include model_index.json LICENSE-MODEL 'scheduler/*' 'feature_extractor/*' 'tokenizer/*' \
-      '*/config.json' text_encoder/model.safetensors '*/diffusion_pytorch_model.safetensors'
+      --include model_index.json --include 'scheduler/*' --include 'feature_extractor/*' \
+      --include 'tokenizer/*' --include '*/config.json' --include text_encoder/model.safetensors \
+      --include '*/diffusion_pytorch_model.safetensors'
     ;;
   train)
     cd DataDream/DataDream
