@@ -11,6 +11,8 @@
 #
 # Settings, as environment variables (defaults in brackets):
 #   DATASET [fungi]  SHOTS [16]  SEED [0]  EPOCHS [200]  IMAGES [200]  OVERWRITE [unset]
+#   PRECISION [no]: training precision, no (fp32, as in the authors' script) or bf16 (about 2x
+#   faster on an L4; frozen weights in bfloat16, the trained LoRA weights stay fp32)
 # SHOTS and SEED must match the prepare_splits.py --shots and --seed you used.
 set -eu
 cd "$(dirname "$0")"
@@ -20,6 +22,7 @@ shots=${SHOTS:-16}
 seed=${SEED:-0}
 epochs=${EPOCHS:-200}
 images=${IMAGES:-200}
+precision=${PRECISION:-no}
 lr=0.0001
 guidance=2.0
 steps=50
@@ -27,12 +30,14 @@ common=(--dataset="$dataset" --n_template=1 "--fewshot_seed=seed$seed" "--n_shot
 
 case "${1:-}" in
   install)
-    exec python -m pip install -r requirements.txt fire pyyaml ftfy 'transformers>=4.37.2' \
-      'diffusers>=0.18.0' accelerate peft safetensors tensorboard 'huggingface_hub[cli]'
+    # Versions from DataDream's time (2024): diffusers 0.28+ dropped LoraLoaderMixin, which it imports,
+    # and diffusers 0.27 needs huggingface_hub < 0.26. Tested on the GPU VM (torch 2.15, CUDA 13).
+    exec python -m pip install -r requirements.txt fire pyyaml ftfy safetensors tensorboard \
+      'diffusers==0.27.2' 'transformers==4.44.2' 'peft==0.12.0' 'accelerate==0.34.2' 'huggingface_hub[cli]==0.25.2'
     ;;
   download)
     python -c "import clip; clip.load('ViT-B/16', device='cpu', download_root='models/clip')"
-    exec hf download sd2-community/stable-diffusion-2-1 \
+    exec huggingface-cli download sd2-community/stable-diffusion-2-1 \
       --revision bb2154823665391b4fb29b0b9cf82a198964ee05 --local-dir models/sd2.1 \
       --include model_index.json --include 'scheduler/*' --include 'feature_extractor/*' \
       --include 'tokenizer/*' --include '*/config.json' --include text_encoder/model.safetensors \
@@ -47,7 +52,8 @@ case "${1:-}" in
     exec accelerate launch datadream.py "${common[@]}" --train_text_encoder=True \
       --train_batch_size=8 --gradient_accumulation_steps=1 "--learning_rate=$lr" \
       --lr_scheduler=cosine --lr_warmup_steps=100 "--num_train_epochs=$epochs" \
-      --report_to=tensorboard --is_tqdm=True "--seed=$seed" --output_dir="$root/outputs/datadream"
+      --report_to=tensorboard --is_tqdm=True "--seed=$seed" --output_dir="$root/outputs/datadream" \
+      "--mixed_precision=$precision"
     ;;
   generate)
     cd DataDream/generate
@@ -61,7 +67,8 @@ case "${1:-}" in
     src="outputs/generated/$dataset/sd2.1/gs${guidance}_nis${steps}/shot${shots}_seed${seed}_template1_lr${lr}_ep${epochs}_dswise/train"
     exec python -m pipelines.collect_synthetic --source "$src" ${OVERWRITE:+--overwrite} --settings \
       "dataset=$dataset" "shots=$shots" "seed=$seed" "datadream_epochs=$epochs" "datadream_lr=$lr" \
-      "images_per_class=$images" "guidance_scale=$guidance" "inference_steps=$steps" sd=sd2.1
+      "images_per_class=$images" "guidance_scale=$guidance" "inference_steps=$steps" sd=sd2.1 \
+      "train_precision=$precision"
     ;;
   *) echo 'Usage: bash datadream.sh install|download|setup|train|generate|collect' >&2; exit 2 ;;
 esac
