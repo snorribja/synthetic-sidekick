@@ -1,10 +1,35 @@
 #!/usr/bin/env bash
+# DataDream on our dataset. Run the steps in this order, from any folder:
+#
+#   bash datadream.sh install    # Python packages DataDream needs (on the GPU machine)
+#   bash datadream.sh download   # CLIP ViT-B/16 and Stable Diffusion 2.1 weights into models/
+#   python -m pipelines.prepare_splits ...   # splits + the real training images in data/real/seed$SEED
+#   bash datadream.sh setup      # register data/splits with the DataDream code
+#   bash datadream.sh train      # adapt SD 2.1 with one LoRA for the whole dataset (needs an NVIDIA GPU)
+#   bash datadream.sh generate   # make $IMAGES images per class
+#   bash datadream.sh collect    # copy them to data/synthetic/ with manifest.csv and generation.json
+#
+# Settings, as environment variables (defaults in brackets):
+#   DATASET [fungi]  SHOTS [16]  SEED [0]  EPOCHS [200]  IMAGES [200]  OVERWRITE [unset]
+# SHOTS and SEED must match the prepare_splits.py --shots and --seed you used.
 set -eu
 cd "$(dirname "$0")"
+root=$(pwd)
+dataset=${DATASET:-fungi}
 shots=${SHOTS:-16}
+seed=${SEED:-0}
 epochs=${EPOCHS:-200}
-common=(--dataset=custom --n_template=1 --fewshot_seed=seed0 "--n_shot=$shots")
+images=${IMAGES:-200}
+lr=0.0001
+guidance=2.0
+steps=50
+common=(--dataset="$dataset" --n_template=1 "--fewshot_seed=seed$seed" "--n_shot=$shots")
+
 case "${1:-}" in
+  install)
+    exec python -m pip install -r requirements.txt fire pyyaml ftfy 'transformers>=4.37.2' \
+      'diffusers>=0.18.0' accelerate peft safetensors tensorboard 'huggingface_hub[cli]'
+    ;;
   download)
     python -c "import clip; clip.load('ViT-B/16', device='cpu', download_root='models/clip')"
     exec hf download sd2-community/stable-diffusion-2-1 \
@@ -13,17 +38,30 @@ case "${1:-}" in
       --include 'tokenizer/*' --include '*/config.json' --include text_encoder/model.safetensors \
       --include '*/diffusion_pytorch_model.safetensors'
     ;;
+  setup)
+    exec python -m pipelines.datadream_setup --dataset "$dataset"
+    ;;
   train)
+    # Settings from the authors' DataDream/bash_run.sh: batch 8, cosine schedule, 100 warmup steps.
     cd DataDream/DataDream
-    exec python datadream.py "${common[@]}" --train_text_encoder=True \
-      --train_batch_size=1 --learning_rate=1e-4 "--num_train_epochs=$epochs" \
-      --output_dir=outputs --seed=0
+    exec accelerate launch datadream.py "${common[@]}" --train_text_encoder=True \
+      --train_batch_size=8 --gradient_accumulation_steps=1 "--learning_rate=$lr" \
+      --lr_scheduler=cosine --lr_warmup_steps=100 "--num_train_epochs=$epochs" \
+      --report_to=tensorboard --is_tqdm=True "--seed=$seed" --output_dir="$root/outputs/datadream"
     ;;
   generate)
     cd DataDream/generate
-    exec python generate.py "${common[@]}" --is_dataset_wise_model=True \
-      --n_set_split=1 --bs=1 --datadream_lr=0.0001 "--datadream_epoch=$epochs" \
-      "--n_img_per_class=${IMAGES:-20}"
+    exec python generate.py "${common[@]}" --mode=datadream --is_dataset_wise_model=True \
+      --n_set_split=1 --split_idx=0 --bs=10 "--seed=$seed" \
+      "--datadream_lr=$lr" "--datadream_epoch=$epochs" "--n_img_per_class=$images" \
+      "--guidance_scale=$guidance" "--num_inference_steps=$steps"
     ;;
-  *) echo 'Usage: bash datadream.sh download|train|generate' >&2; exit 2 ;;
+  collect)
+    # generate.py's output folder, built the same way generate.py builds it.
+    src="outputs/generated/$dataset/sd2.1/gs${guidance}_nis${steps}/shot${shots}_seed${seed}_template1_lr${lr}_ep${epochs}_dswise/train"
+    exec python -m pipelines.collect_synthetic --source "$src" ${OVERWRITE:+--overwrite} --settings \
+      "dataset=$dataset" "shots=$shots" "seed=$seed" "datadream_epochs=$epochs" "datadream_lr=$lr" \
+      "images_per_class=$images" "guidance_scale=$guidance" "inference_steps=$steps" sd=sd2.1
+    ;;
+  *) echo 'Usage: bash datadream.sh install|download|setup|train|generate|collect' >&2; exit 2 ;;
 esac

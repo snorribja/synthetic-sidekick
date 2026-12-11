@@ -4,3 +4,10 @@ venv/
 __pycache__/
 models/
 results/
+outputs/
+data/real/*
+!data/real/.gitkeep
+data/synthetic/*
+!data/synthetic/.gitkeep
+!data/synthetic/manifest.csv
+!data/synthetic/generation.json

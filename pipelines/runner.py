@@ -5,7 +5,12 @@ Order of work, as in the proposal:
 2. Freeze the main model. If the scenario has a helper, train it on the main
    model's image features, then choose the helper's weight in the probability
    average on the real validation set.
-3. Evaluate on the real 2023 test images.
+3. Evaluate on the real test images.
+
+Training length is a fixed number of steps per model type, and every batch has
+--real-batch real images plus, when the model uses synthetic data,
+--synthetic-batch synthetic images. Pick the step counts with
+`python -m pipelines.run_all --pilot`.
 """
 import argparse
 import json
@@ -14,9 +19,8 @@ from dataclasses import asdict, dataclass
 from pathlib import Path
 
 import torch
-from torch.utils.data import ConcatDataset
 
-from pipelines import common
+from pipelines import common, tracking
 
 
 @dataclass(frozen=True)
@@ -32,43 +36,49 @@ def parse_args(argv=None):
     p = argparse.ArgumentParser()
     p.add_argument("--splits", type=Path, default=Path("data/splits"), help="Output of prepare_splits.py")
     p.add_argument("--synthetic-dir", type=Path, default=Path("data/synthetic"),
-                   help="DataDream images as <species>/<image>")
+                   help="DataDream images as <class>/<image>")
     p.add_argument("--out-dir", type=Path, default=Path("results"))
     p.add_argument("--device", default=common.pick_device())
-    p.add_argument("--seed", type=int, default=0)
-    p.add_argument("--batch-size", type=int, default=64, help="Image batch size")
+    p.add_argument("--seed", type=int, default=0, help="Training seed (init, batch order); not the data split")
     p.add_argument("--num-workers", type=int, default=4)
-    p.add_argument("--feature-batch-size", type=int, default=256, help="Batch size when training on features")
+    p.add_argument("--eval-batch-size", type=int, default=64, help="Batch size for feature extraction and evaluation")
+    p.add_argument("--real-batch", type=int, default=32, help="Real images in every training batch")
+    p.add_argument("--synthetic-batch", type=int, default=32,
+                   help="Synthetic images added to every training batch when a model uses synthetic data")
+    p.add_argument("--eval-every", type=int, default=50, help="Check validation accuracy every this many steps")
     p.add_argument("--weight-decay", type=float, default=1e-4, help="For the final layer and helper")
-    p.add_argument("--linear-epochs", type=int, default=100)
+    p.add_argument("--linear-steps", type=int, default=2000)
     p.add_argument("--linear-lr", type=float, default=1e-3)
-    p.add_argument("--helper-epochs", type=int, default=100)
+    p.add_argument("--helper-steps", type=int, default=2000)
     p.add_argument("--helper-lr", type=float, default=1e-3)
-    p.add_argument("--ft-epochs", type=int, default=10)
+    p.add_argument("--ft-steps", type=int, default=1000)
     p.add_argument("--ft-lr", type=float, default=1e-5)
     p.add_argument("--ft-weight-decay", type=float, default=0.1)
     return p.parse_args(argv)
 
 
 def run(scenario, args):
-    print(f"== {scenario.name}: {scenario.description}")
+    print(f"== {scenario.name} (seed {args.seed}): {scenario.description}")
     common.seed_everything(args.seed)
     device = args.device
 
     model, preprocess = common.load_clip(device)
     classes = common.load_classes(args.splits)
-    clf = common.Classifier(model.visual, common.zeroshot_head(model, classes, device))
+    head = common.zeroshot_head(model, classes, common.load_prompt(args.splits), device)
+    clf = common.Classifier(model.visual, head)
     del model  # the text encoder is only needed for the zero-shot head
     if device == "cuda":
         torch.cuda.empty_cache()
 
+    uses_synthetic = "synthetic" in scenario.main_data + scenario.helper_data
     data = {"real": common.SplitDataset(args.splits / "train.csv", preprocess)}
-    if "synthetic" in scenario.main_data + scenario.helper_data:
+    if uses_synthetic:
         data["synthetic"] = common.synthetic_dataset(args.synthetic_dir, classes, preprocess)
     val_set = common.SplitDataset(args.splits / "val.csv", preprocess)
     test_set = common.SplitDataset(args.splits / "test.csv", preprocess)
+    batch_size = {"real": args.real_batch, "synthetic": args.synthetic_batch}
 
-    result = {**asdict(scenario), "n_classes": len(classes),
+    result = {**asdict(scenario), **tracking.provenance(args, uses_synthetic), "n_classes": len(classes),
               **{f"n_{source}_train": len(images) for source, images in data.items()}}
 
     common.reset_peak_memory(device)
@@ -78,34 +88,37 @@ def run(scenario, args):
     # 1. Main model.
     if scenario.main == "finetune":
         clf.requires_grad_(True)
-        common.finetune(clf, ConcatDataset([data[s] for s in scenario.main_data]), val_set, args)
+        trained = common.finetune(clf, [(data[s], batch_size[s]) for s in scenario.main_data], val_set, args)
+        result.update({"main_best_step": trained["best_step"], "val_curve_main": trained["val_curve"]})
     clf.requires_grad_(False)
     clf.eval()
 
     # The encoder is frozen from here on, so each source's features are computed once.
     cache = {}
 
-    def features(*sources):
-        for source in sources:
-            if source not in cache:
-                cache[source] = common.extract_features(clf, val_set if source == "val" else data[source], args)
-        return tuple(torch.cat(parts) for parts in zip(*(cache[s] for s in sources)))
+    def features(source):
+        if source not in cache:
+            cache[source] = common.extract_features(clf, val_set if source == "val" else data[source], args)
+        return cache[source]
 
     if scenario.main == "linear":
         clf.head.requires_grad_(True)
-        common.train_on_features(clf.head, features(*scenario.main_data), features("val"),
-                                 args, args.linear_epochs, args.linear_lr)
+        trained = common.train_on_features(clf.head, [(features(s), batch_size[s]) for s in scenario.main_data],
+                                           features("val"), args.linear_steps, args.linear_lr, args, "final layer")
         clf.head.requires_grad_(False)
+        result.update({"main_best_step": trained["best_step"], "val_curve_main": trained["val_curve"]})
     result["main_val_accuracy"] = common.feature_accuracy(clf.head, features("val"))
 
     # 2. Helper on the frozen main model's features.
     helper, weight = None, 0.0
     if scenario.helper_data:
         helper = common.make_helper(clf.head.in_features, len(classes)).to(device)
-        result["helper_val_accuracy"] = common.train_on_features(
-            helper, features(*scenario.helper_data), features("val"), args, args.helper_epochs, args.helper_lr)
+        trained = common.train_on_features(helper, [(features(s), batch_size[s]) for s in scenario.helper_data],
+                                           features("val"), args.helper_steps, args.helper_lr, args, "helper")
         helper.requires_grad_(False)
         weight, result["combined_val_accuracy"] = common.choose_weight(clf.head, helper, features("val"))
+        result.update({"helper_val_accuracy": trained["best_val_accuracy"], "helper_best_step": trained["best_step"],
+                       "val_curve_helper": trained["val_curve"]})
     result["helper_weight"] = weight
 
     common.sync(device)
@@ -116,8 +129,8 @@ def run(scenario, args):
     result.update(common.evaluate(clf, helper, weight, test_set, args))
 
     args.out_dir.mkdir(parents=True, exist_ok=True)
-    (args.out_dir / f"{scenario.name}.json").write_text(json.dumps(result, indent=2))
-    print(json.dumps(result, indent=2))
+    (args.out_dir / f"{scenario.name}_seed{args.seed}.json").write_text(json.dumps(result, indent=2))
+    print({k: v for k, v in result.items() if not k.startswith("val_curve") and k != "settings"})
     return result
 
 

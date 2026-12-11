@@ -11,12 +11,12 @@ import torch.nn as nn
 import torch.nn.functional as F
 from PIL import Image
 from sklearn.metrics import f1_score
-from torch.utils.data import DataLoader, Dataset
+from torch.utils.data import DataLoader, Dataset, RandomSampler
 from torchvision.datasets import ImageFolder
 
 CLIP_NAME = "ViT-B/16"
 CLIP_DIR = "models/clip"
-PROMPT = "a photo of {}, a type of fungus."
+DEFAULT_PROMPT = "a photo of {}."
 
 
 # ---------------------------------------------------------------- setup
@@ -76,7 +76,13 @@ class SplitDataset(Dataset):
 
 
 def load_classes(split_dir):
-    return pd.read_csv(split_dir / "classes.csv").sort_values("label")["species"].tolist()
+    return pd.read_csv(split_dir / "classes.csv").sort_values("label")["name"].tolist()
+
+
+def load_prompt(split_dir):
+    """The prompt saved by prepare_splits.py, e.g. "a fungus photo of a {}", which is DataDream's wording."""
+    path = split_dir / "prompt.txt"
+    return path.read_text().strip() if path.exists() else DEFAULT_PROMPT
 
 
 def _class_key(name):
@@ -94,8 +100,8 @@ def synthetic_dataset(synthetic_dir, classes, transform):
     return images
 
 
-def make_loader(dataset, args, shuffle=False):
-    return DataLoader(dataset, batch_size=args.batch_size, shuffle=shuffle,
+def make_loader(dataset, args):
+    return DataLoader(dataset, batch_size=args.eval_batch_size,
                       num_workers=args.num_workers, pin_memory=args.device == "cuda")
 
 
@@ -107,9 +113,10 @@ def load_clip(device):
 
 
 @torch.no_grad()
-def zeroshot_head(model, classes, device):
+def zeroshot_head(model, classes, prompt, device):
     """Linear layer whose weights are CLIP's text embeddings of the class prompts."""
-    tokens = clip.tokenize([PROMPT.format(name) for name in classes]).to(device)
+    # Class names are used exactly as written, the same way DataDream writes them into its prompts.
+    tokens = clip.tokenize([prompt.format(name) for name in classes]).to(device)
     text = F.normalize(model.encode_text(tokens).float(), dim=-1)
     head = nn.Linear(text.shape[1], len(classes))
     head.weight.copy_(text * model.logit_scale.exp())
@@ -142,6 +149,12 @@ def _snapshot(module):
 
 
 # ---------------------------------------------------------------- training
+#
+# Training runs for a fixed number of steps, not epochs, so scenarios that add
+# synthetic data do not get extra updates. Each step's batch is built from
+# separate per-source batches (e.g. 32 real + 32 synthetic), so the real part of
+# every batch is the same whether or not synthetic data is added. Within a
+# source, every image is used once before any is reused.
 
 @torch.no_grad()
 def extract_features(clf, dataset, args):
@@ -162,25 +175,6 @@ def feature_accuracy(module, feats):
     return (module(x).argmax(-1) == y).float().mean().item()
 
 
-def train_on_features(module, train, val, args, epochs, lr):
-    """Train a head or helper on precomputed features; keep the epoch with the best val accuracy."""
-    x, y = train
-    opt = torch.optim.AdamW(module.parameters(), lr=lr, weight_decay=args.weight_decay)
-    best_acc, best_state = -1.0, None
-    for _ in range(epochs):
-        module.train()
-        for idx in torch.randperm(len(x), device=x.device).split(args.feature_batch_size):
-            loss = F.cross_entropy(module(x[idx]), y[idx])
-            opt.zero_grad()
-            loss.backward()
-            opt.step()
-        acc = feature_accuracy(module, val)
-        if acc > best_acc:
-            best_acc, best_state = acc, _snapshot(module)
-    module.load_state_dict(best_state)
-    return best_acc
-
-
 @torch.no_grad()
 def image_accuracy(clf, dataset, args):
     clf.eval()
@@ -191,27 +185,90 @@ def image_accuracy(clf, dataset, args):
     return correct / len(dataset)
 
 
-def finetune(clf, train_set, val_set, args):
-    """Full fine-tuning of encoder and head; keep the epoch with the best val accuracy."""
-    loader = make_loader(train_set, args, shuffle=True)
-    opt = torch.optim.AdamW(clf.parameters(), lr=args.ft_lr, weight_decay=args.ft_weight_decay)
-    sched = torch.optim.lr_scheduler.CosineAnnealingLR(opt, T_max=args.ft_epochs * len(loader))
-    best_acc, best_state = -1.0, None
-    for epoch in range(args.ft_epochs):
-        clf.train()
-        for images, y in loader:
-            with autocast(args.device):
-                loss = F.cross_entropy(clf(images.to(args.device)), y.to(args.device))
-            opt.zero_grad()
-            loss.backward()
-            opt.step()
-            sched.step()
-        acc = image_accuracy(clf, val_set, args)
-        print(f"  fine-tune epoch {epoch + 1}/{args.ft_epochs}: val accuracy {acc:.4f}")
-        if acc > best_acc:
-            best_acc, best_state = acc, _snapshot(clf)
-    clf.load_state_dict(best_state)
-    return best_acc
+class IndexCycler:
+    """Endless fixed-size batches of indices 0..n-1, reshuffled after each full pass."""
+
+    def __init__(self, n, batch_size, device):
+        self.n, self.batch_size, self.device = n, batch_size, device
+        self.order, self.pos = torch.randperm(n, device=device), 0
+
+    def next(self):
+        parts, need = [], self.batch_size
+        while need:
+            if self.pos == self.n:
+                self.order, self.pos = torch.randperm(self.n, device=self.device), 0
+            part = self.order[self.pos:self.pos + need]
+            parts.append(part)
+            self.pos += len(part)
+            need -= len(part)
+        return torch.cat(parts)
+
+
+def train_for_steps(model, batches, loss_fn, val_fn, steps, lr, weight_decay, eval_every, name):
+    """AdamW with a cosine schedule for `steps` updates. Validation accuracy is checked
+    before training and every `eval_every` steps; the best checkpoint is restored.
+    Returns the best accuracy, its step and the whole validation curve."""
+    params = [p for p in model.parameters() if p.requires_grad]
+    opt = torch.optim.AdamW(params, lr=lr, weight_decay=weight_decay)
+    sched = torch.optim.lr_scheduler.CosineAnnealingLR(opt, T_max=max(steps, 1))
+    acc = val_fn()
+    best_acc, best_step, best_state, curve = acc, 0, _snapshot(model), [(0, acc)]
+    for step in range(1, steps + 1):
+        model.train()
+        loss = loss_fn(next(batches))
+        opt.zero_grad()
+        loss.backward()
+        opt.step()
+        sched.step()
+        if step % eval_every == 0 or step == steps:
+            acc = val_fn()
+            curve.append((step, acc))
+            if acc > best_acc:
+                best_acc, best_step, best_state = acc, step, _snapshot(model)
+            print(f"  {name} step {step}/{steps}: val accuracy {acc:.4f}")
+    model.load_state_dict(best_state)
+    return {"best_val_accuracy": best_acc, "best_step": best_step, "val_curve": curve}
+
+
+def train_on_features(module, sources, val, steps, lr, args, name):
+    """Train a head or helper on precomputed features.
+
+    sources: list of ((features, labels), batch_size), one per data source."""
+    cyclers = [(x, y, IndexCycler(len(x), batch_size, x.device)) for (x, y), batch_size in sources]
+
+    def batches():
+        while True:
+            picks = [(x[idx], y[idx]) for x, y, cycler in cyclers for idx in [cycler.next()]]
+            yield torch.cat([p[0] for p in picks]), torch.cat([p[1] for p in picks])
+
+    def loss_fn(batch):
+        x, y = batch
+        return F.cross_entropy(module(x), y)
+
+    return train_for_steps(module, batches(), loss_fn, lambda: feature_accuracy(module, val),
+                           steps, lr, args.weight_decay, args.eval_every, name)
+
+
+def finetune(clf, sources, val_set, args):
+    """Full fine-tuning of encoder and head.
+
+    sources: list of (dataset, batch_size), one per data source."""
+    loaders = [DataLoader(dataset, batch_size=batch_size, drop_last=True,
+                          sampler=RandomSampler(dataset, num_samples=args.ft_steps * batch_size),
+                          num_workers=args.num_workers, pin_memory=args.device == "cuda")
+               for dataset, batch_size in sources]
+
+    def batches():
+        for parts in zip(*loaders):
+            yield torch.cat([p[0] for p in parts]), torch.cat([p[1] for p in parts])
+
+    def loss_fn(batch):
+        images, y = batch
+        with autocast(args.device):
+            return F.cross_entropy(clf(images.to(args.device)), y.to(args.device))
+
+    return train_for_steps(clf, batches(), loss_fn, lambda: image_accuracy(clf, val_set, args),
+                           args.ft_steps, args.ft_lr, args.ft_weight_decay, args.eval_every, "fine-tune")
 
 
 # ---------------------------------------------------------------- combining and evaluation
