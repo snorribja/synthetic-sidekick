@@ -20,16 +20,24 @@ evaluated on the real test images.
 Run all commands from the repository root.
 
 1. **Splits.** Build the shared train, validation and test splits. Only classes
-   present in all three splits, with at least `--shots` training images, are kept.
+   present in all three splits are kept. With `--max-val-per-class 20`, whole
+   observations are held out for validation until a class has 20 images, and a class
+   is kept only if it gets all 20 and still has `--shots` different observations left
+   for training.
    Two kinds of dataset are supported:
 
    - **FungiTastic** (the main dataset). 2022 observations go to train and validation,
      and 2023 observations go to test. Photos from one observation stay together.
 
      ```bash
-     python -m pipelines.prepare_splits --metadata <FungiTastic-Mini CSVs> --image-root <image folder> \
+     python -m pipelines.prepare_splits \
+         --metadata <FungiTastic-Mini-Train.csv> <FungiTastic-Mini-Val.csv> <FungiTastic-Mini-Test.csv> \
+         --image-root <val image folder> <test image folder> \
          --max-classes 30 --shots 16 --max-val-per-class 20
      ```
+
+     `--image-root` takes every folder that holds images; each filename is looked up in
+     them in order. Don't pass `FungiTastic-Mini-DNA-Test.csv`: it mixes years.
 
    - **One folder per class**, such as
      [Indian Food Images (2026)](https://www.kaggle.com/datasets/kashyap077/indian-food-images-for-model-fine-tuning-2026)

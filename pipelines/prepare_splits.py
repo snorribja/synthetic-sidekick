@@ -8,7 +8,12 @@ one observation stay in the same split.
 
     python -m pipelines.prepare_splits \
         --metadata path/to/FungiTastic-Mini-Train.csv path/to/FungiTastic-Mini-Val.csv \
-        --image-root path/to/images --max-classes 30 --shots 16 --max-val-per-class 20
+                   path/to/FungiTastic-Mini-Test.csv \
+        --image-root path/to/val-images path/to/test-images \
+        --max-classes 30 --shots 16 --max-val-per-class 20
+
+--image-root takes one or more folders; each filename is looked up in them in
+the order given (FungiTastic filenames are unique across its splits).
 
 One folder per class (--image-folder), e.g. Indian Food Images (2026): each
 class's images are split at random into train, val and test. Exact duplicate
@@ -17,8 +22,10 @@ image cannot end up in training.
 
     python -m pipelines.prepare_splits --image-folder path/to/Images --max-classes 30 --shots 16
 
-Only classes present in train, val and test (and with at least --shots training
-images) are kept. With --shots, the training split is exactly that many images
+Only classes present in train, val and test are kept. With --max-val-per-class,
+whole observations are held out for validation until a class has that many
+images, and a class is kept only if it reaches that number and still has
+--shots different observations left for training. With --shots, the training split is exactly that many images
 per class, spread over as many observations as possible; these same images are
 linked into <export-train-dir>/seed<seed>/<class>/ for DataDream, so the
 generator and the classifier see the same real training images.
@@ -47,15 +54,19 @@ def parse_args():
     source = p.add_mutually_exclusive_group(required=True)
     source.add_argument("--metadata", nargs="+", help="FungiTastic metadata CSV file(s)")
     source.add_argument("--image-folder", help="Dataset stored as <class>/<image>")
-    p.add_argument("--image-root", help="FungiTastic only: folder the metadata filenames are relative to")
+    p.add_argument("--image-root", nargs="+",
+                   help="FungiTastic only: folder(s) holding the images named in the metadata, searched in order")
     p.add_argument("--out", default="data/splits", help="Where to write the split CSVs")
     p.add_argument("--val-fraction", type=float, default=0.2,
-                   help="Share of each class's training observations/images held out for validation")
+                   help="Share of each class's observations/images held out for validation "
+                        "(not used with --max-val-per-class)")
     p.add_argument("--test-fraction", type=float, default=0.2,
                    help="--image-folder only: share of each class's images used for testing")
     p.add_argument("--max-classes", "--max-species", type=int, help="Randomly keep at most this many eligible classes")
     p.add_argument("--shots", type=int, help="Real training images per class (e.g. 16); default keeps all")
-    p.add_argument("--max-val-per-class", type=int, help="Cap on validation images per class; default keeps all")
+    p.add_argument("--max-val-per-class", type=int,
+                   help="Validation images per class: hold out whole observations until a class has this many, "
+                        "and drop classes that cannot reach it; default holds out --val-fraction")
     p.add_argument("--domain", help='Word for the prompt "a <domain> photo of a {}" (default: fungus or food)')
     p.add_argument("--seed", type=int, default=0)
     p.add_argument("--export-train-dir", default="data/real",
@@ -75,6 +86,31 @@ def hold_out(rows, fraction, rng):
     return rows["group"].isin(held)
 
 
+def hold_out_images(rows, n, rng):
+    """For each class, hold out whole groups in random order until they hold at least n images (never every group)."""
+    held = set()
+    for _, class_rows in rows.groupby("class"):
+        sizes = class_rows.groupby("group").size()
+        total = 0
+        for group in rng.permutation(np.asarray(sizes.index, dtype=object))[:-1]:
+            if total >= n:
+                break
+            held.add(group)
+            total += sizes[group]
+    return rows["group"].isin(held)
+
+
+def find_images(filenames, roots):
+    """Full path of each filename in the first root folder that has it, or None."""
+    where = {}
+    for root in roots:
+        if not Path(root).is_dir():
+            raise SystemExit(f"--image-root folder not found: {root}")
+        for name in os.listdir(root):
+            where.setdefault(name, str(Path(root) / name))
+    return [where.get(name) for name in filenames]
+
+
 def spread_sample(rows, n, rng):
     """Up to n rows per class, taking one image from each group in turn so the picks span many groups."""
     picked = []
@@ -90,9 +126,9 @@ def fungitastic(args):
     """Rows of (path, class, group); test is decided by year."""
     df = pd.concat([pd.read_csv(path) for path in args.metadata], ignore_index=True)
     df = df.dropna(subset=[SPECIES, OBSERVATION, YEAR, FILENAME]).drop_duplicates(FILENAME)
-    df = pd.DataFrame({"path": [str(Path(args.image_root) / name) for name in df[FILENAME]],
+    df = pd.DataFrame({"path": find_images(df[FILENAME], args.image_root),
                        "class": df[SPECIES].values, "group": df[OBSERVATION].values, "year": df[YEAR].values})
-    exists = df["path"].map(os.path.exists)
+    exists = df["path"].notna()
     if not exists.all():
         print(f"Skipping {(~exists).sum()} images that are missing on disk")
         df = df[exists]
@@ -149,12 +185,19 @@ def main():
     groups = trainval.groupby("class")["group"].nunique()
     eligible = sorted(set(groups[groups >= 2].index) & set(test["class"]))
     trainval = trainval[trainval["class"].isin(eligible)]
-    is_val = hold_out(trainval, args.val_fraction, rng)
+    if args.max_val_per_class:
+        is_val = hold_out_images(trainval, args.max_val_per_class, rng)
+    else:
+        is_val = hold_out(trainval, args.val_fraction, rng)
     train, val = trainval[~is_val], trainval[is_val]
 
-    if args.shots:
-        counts = train["class"].value_counts()
-        eligible = [name for name in eligible if counts.get(name, 0) >= args.shots]
+    # Enough left for --shots training images from different groups, and the full validation count.
+    train_groups = train.groupby("class")["group"].nunique()
+    val_images = val["class"].value_counts()
+    eligible = [name for name in eligible
+                if train_groups.get(name, 0) >= (args.shots or 1)
+                and val_images.get(name, 0) >= (args.max_val_per_class or 1)]
+    print(f"{len(eligible)} classes have enough images for train, val and test")
     if args.max_classes and len(eligible) > args.max_classes:
         eligible = sorted(rng.choice(eligible, args.max_classes, replace=False))
     if not eligible:

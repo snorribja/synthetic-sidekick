@@ -75,9 +75,13 @@ Measured: test accuracy, macro F1, training time, peak GPU memory, inference lat
 - **DataDream trains on exactly the classifier's real training images.** This is what
   "adapted through DataDream using only real training images" means: the generator never
   sees more real data than the classifier (no leakage) nor less.
-- **Validation: up to 20 real images per species** (`--max-val-per-class 20`), the same
+- **Validation: exactly 20 real images per species** (`--max-val-per-class 20`), the same
   number for each species. It selects epochs and the helper weight; too few is noisy, uneven
-  counts bias selection toward common species.
+  counts bias selection toward common species. Whole observations are held out until a
+  species has 20 images, and a species is eligible only if it reaches 20 and keeps 16
+  different observations for training. (Holding out a fixed 20% of observations left half
+  the chosen species with ≤10 validation images and some with only 6–10 training specimens.)
+  On FungiTastic-Mini, 48 species qualify.
 - **Test: all 2023 images of the chosen species.** Report accuracy and macro F1 (species
   counts are unbalanced).
 
@@ -157,8 +161,9 @@ registration, collecting synthetic images, step-based training with real + synth
 batches, the pilot, seeds with mean ± std, and result tracking.
 
 Not done yet:
-1. Download FungiTastic-Mini on the GPU VM and check the metadata column names
-   (`species`, `observationID`, `year`, `filename` are assumed in `prepare_splits.py`).
+1. Download FungiTastic-Mini on the GPU VM (steps in `rundatasets_README.md`). The metadata
+   columns were checked on 2026-12-11 and match the code; the image folder layout was not
+   (`--image-root` takes several folders in case each split has its own).
 2. First real DataDream run: package versions are unpinned (`diffusers`, `peft`,
    `transformers`), so the first run may need pins; measure training and generation time.
 3. Look at a grid of generated images next to real ones before running the scenarios.
