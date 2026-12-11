@@ -163,3 +163,5 @@ Not done yet:
    `transformers`), so the first run may need pins; measure training and generation time.
 3. Look at a grid of generated images next to real ones before running the scenarios.
 4. Pilot (`run_all --pilot`, plus a few learning rates) to fix the step counts, then the full runs.
+5. Controls (2A, 3C, 5A, 7A, 8C, 2B, 3B), analysis runs and extra evaluations planned in
+   `documents/experiment_design.md` (problem statement and rationale are there too).
