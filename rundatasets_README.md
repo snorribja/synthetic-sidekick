@@ -151,12 +151,16 @@ bash datadream.sh setup        # registers our 30 species inside the DataDream c
 bash datadream.sh train        # one LoRA for the whole dataset, 200 epochs (several hours)
 bash datadream.sh generate     # 200 images per species (several hours)
 bash datadream.sh collect      # copies them to data/synthetic/ + manifest.csv, generation.json
+bash datadream.sh cost         # counts the FLOPs of train and generate -> data/synthetic/cost.json
 ```
 
 Notes:
 
-- Time `train` and `generate` (e.g. `time bash datadream.sh train`) and record both times.
-  They are the one-off synthetic cost in our compute comparison.
+- `train` and `generate` record their own wall time, GPU and peak GPU memory in
+  `outputs/costs/`. `cost` adds FLOPs (it loads Stable Diffusion and counts one training
+  step and one image; a few minutes) and writes `cost.json` next to the images. This is the
+  one-off synthetic cost in our compute comparison. **Commit `data/synthetic/cost.json`**
+  with the manifest.
 - **If `train` runs out of GPU memory** (`CUDA out of memory`), open `datadream.sh`, add
   `--mixed_precision=fp16` to the `accelerate launch` line under `train)`, and run `train`
   again.
@@ -208,16 +212,16 @@ git commit -m "Add synthetic set record (DataDream, 200 per species)" && git pus
 
 ### Extra data for the controls
 
-Controls 2B and 3B need images from plain Stable Diffusion (no DataDream), and 1K and 4K
-need more real training images. Inside `tmux`, after `setup`:
+Controls 2A, 5A, 7A, 3C and 8C need augmented copies of the real training images, and 1K
+needs more real training images. Inside `tmux`, after `setup`:
 
 ```bash
-bash datadream.sh generate-plain   # no training; a few hours for 200 per species
-bash datadream.sh collect-plain    # -> data/synthetic_plain/
+python -m pipelines.make_augmented   # 200 per species from the 16 real ones; a few minutes, no GPU needed
 python -m pipelines.extend_real --shots 64 --out data/splits_real64 \
     --metadata <the same CSVs as step 3> --image-root <the same folders as step 3>
-git add data/synthetic_plain/manifest.csv data/synthetic_plain/generation.json data/splits_real64
-git commit -m "Add plain-SD synthetic set record and 64-shot splits" && git push
+git add data/augmented/manifest.csv data/augmented/generation.json data/augmented/cost.json \
+    data/synthetic/cost.json data/splits_real64
+git commit -m "Add augmented set record and 64-shot splits" && git push
 ```
 
 `extend_real` prints a warning if some species have fewer than 64 usable training images;
@@ -248,10 +252,13 @@ Commit and push any code changes first, so every result points at an exact commi
 python -m pipelines.run_all --linear-steps <N> --helper-steps <N> --ft-steps <N>
 ```
 
-By default this runs all scenarios and controls: seeds 0–4 for the cheap ones, and seeds
-0–2 for full fine-tuning (4, 5, 8, 8R, 4K). Controls whose extra data doesn't exist yet
-(2B, 3B, 1K, 4K) are skipped with a message. The results go to `results/`: one JSON per run, plus
-`summary.csv` and `summary_mean_std.csv`. Copy them to your laptop with `gcloud compute scp
+By default this runs all 16 scenarios and controls: seeds 0–4 for the cheap ones, and seeds
+0–2 for full fine-tuning (4, 5, 8, 5A, 8C). Scenario 4's fine-tuned model is saved in
+`outputs/checkpoints/` (about 350 MB per run) and reused by 8 and 8C, so only 4, 5 and 5A
+actually fine-tune. Delete `outputs/checkpoints/` when all runs are done. Controls whose
+extra data doesn't exist yet (2A, 5A, 7A, 3C, 8C, 1K) are skipped with a message. The results go to `results/`: one JSON per run, plus
+`summary.csv`, `summary_mean_std.csv` and `costs.csv` (FLOPs and time per scenario, with the
+one-off cost of its images). Copy them to your laptop with `gcloud compute scp
 --recurse` (as above), or upload them wherever the team keeps results. `results/` is
 git-ignored.
 

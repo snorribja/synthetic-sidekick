@@ -8,10 +8,10 @@
 #   bash datadream.sh train      # adapt SD 2.1 with one LoRA for the whole dataset (needs an NVIDIA GPU)
 #   bash datadream.sh generate   # make $IMAGES images per class
 #   bash datadream.sh collect    # copy them to data/synthetic/ with manifest.csv and generation.json
+#   bash datadream.sh cost       # FLOPs of training and generation -> data/synthetic/cost.json
 #
-# For controls 2B and 3B, images from plain Stable Diffusion 2.1 (no DataDream), same prompt and count:
-#   bash datadream.sh generate-plain   # no training needed; run setup first
-#   bash datadream.sh collect-plain    # copy them to data/synthetic_plain/
+# train and generate save their wall time, GPU and peak GPU memory in
+# outputs/costs/<step>.json; the cost step adds FLOPs and writes them next to the images.
 #
 # Settings, as environment variables (defaults in brackets):
 #   DATASET [fungi]  SHOTS [16]  SEED [0]  EPOCHS [200]  IMAGES [200]  OVERWRITE [unset]
@@ -30,6 +30,36 @@ precision=${PRECISION:-no}
 lr=0.0001
 guidance=2.0
 steps=50
+
+# timed <step> <command...>: run the command and save its wall time, the GPU and its peak memory use
+# (sampled every second with nvidia-smi; memory of the whole GPU) to outputs/costs/<step>.json.
+timed() {
+  local step=$1; shift
+  mkdir -p "$root/outputs/costs"
+  local log="$root/outputs/costs/$step.memory.log" smi=""
+  if command -v nvidia-smi >/dev/null; then
+    nvidia-smi --query-gpu=memory.used --format=csv,noheader,nounits -lms 1000 > "$log" & smi=$!
+  fi
+  local start; start=$(date +%s)
+  local status=0
+  "$@" || status=$?
+  local end; end=$(date +%s)
+  if [ -n "$smi" ]; then kill "$smi" 2>/dev/null || true; fi
+  python - "$root/outputs/costs/$step.json" "$step" "$start" "$end" "$status" "$log" <<'PY'
+import json, shutil, subprocess, sys
+from pathlib import Path
+out, step, start, end, status, log = sys.argv[1:]
+gpu = subprocess.run(["nvidia-smi", "--query-gpu=name", "--format=csv,noheader"], capture_output=True, text=True) \
+    if shutil.which("nvidia-smi") else None
+memory = [int(line) for line in Path(log).read_text().split() if line.strip().isdigit()] if Path(log).exists() else []
+Path(out).write_text(json.dumps({"step": step, "seconds": int(end) - int(start), "exit_status": int(status),
+    "gpu": gpu.stdout.strip().splitlines()[0] if gpu and gpu.returncode == 0 and gpu.stdout.strip() else None,
+    "peak_gpu_memory_used_mb": max(memory) if memory else None}, indent=2) + "\n")
+print(f"{step}: {int(end) - int(start)} s; saved to {out}")
+PY
+  return "$status"
+}
+
 common=(--dataset="$dataset" --n_template=1 "--fewshot_seed=seed$seed" "--n_shot=$shots")
 
 case "${1:-}" in
@@ -53,7 +83,7 @@ case "${1:-}" in
   train)
     # Settings from the authors' DataDream/bash_run.sh: batch 8, cosine schedule, 100 warmup steps.
     cd DataDream/DataDream
-    exec accelerate launch datadream.py "${common[@]}" --train_text_encoder=True \
+    timed train accelerate launch datadream.py "${common[@]}" --train_text_encoder=True \
       --train_batch_size=8 --gradient_accumulation_steps=1 "--learning_rate=$lr" \
       --lr_scheduler=cosine --lr_warmup_steps=100 "--num_train_epochs=$epochs" \
       --report_to=tensorboard --is_tqdm=True "--seed=$seed" --output_dir="$root/outputs/datadream" \
@@ -61,7 +91,7 @@ case "${1:-}" in
     ;;
   generate)
     cd DataDream/generate
-    exec python generate.py "${common[@]}" --mode=datadream --is_dataset_wise_model=True \
+    timed generate python generate.py "${common[@]}" --mode=datadream --is_dataset_wise_model=True \
       --n_set_split=1 --split_idx=0 --bs=10 "--seed=$seed" \
       "--datadream_lr=$lr" "--datadream_epoch=$epochs" "--n_img_per_class=$images" \
       "--guidance_scale=$guidance" "--num_inference_steps=$steps"
@@ -74,17 +104,9 @@ case "${1:-}" in
       "images_per_class=$images" "guidance_scale=$guidance" "inference_steps=$steps" sd=sd2.1 \
       "train_precision=$precision"
     ;;
-  generate-plain)
-    cd DataDream/generate
-    exec python generate.py "--dataset=$dataset" --mode=zeroshot --n_shot=0 --n_template=1 \
-      --n_set_split=1 --split_idx=0 --bs=10 "--seed=$seed" "--n_img_per_class=$images" \
-      "--guidance_scale=$guidance" "--num_inference_steps=$steps"
+  cost)
+    exec python -m pipelines.synthetic_cost "--epochs=$epochs" "--images-per-class=$images" \
+      "--inference-steps=$steps" "--guidance-scale=$guidance"
     ;;
-  collect-plain)
-    src="outputs/generated/$dataset/sd2.1/gs${guidance}_nis${steps}/shot0_template1/train"
-    exec python -m pipelines.collect_synthetic --source "$src" --dest data/synthetic_plain \
-      ${OVERWRITE:+--overwrite} --settings mode=plain_sd "dataset=$dataset" "seed=$seed" \
-      "images_per_class=$images" "guidance_scale=$guidance" "inference_steps=$steps" sd=sd2.1
-    ;;
-  *) echo 'Usage: bash datadream.sh install|download|setup|train|generate|collect|generate-plain|collect-plain' >&2; exit 2 ;;
+  *) echo 'Usage: bash datadream.sh install|download|setup|train|generate|collect|cost' >&2; exit 2 ;;
 esac

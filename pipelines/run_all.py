@@ -1,17 +1,22 @@
 """Run the scenarios over several seeds and summarise them, or run a pilot to choose step counts.
 
-    python -m pipelines.run_all [--scenarios 1 3 8 3r] [--seeds 0 1 2 3 4] [--finetune-seeds 0 1 2] [runner options...]
+    python -m pipelines.run_all [--scenarios linear_real linear_real__helper_synth ...]
+                                [--seeds 0 1 2 3 4] [--finetune-seeds 0 1 2] [runner options...]
 
-Scenarios are named by their ID: 1-8 are the proposal's scenarios; 0, 3r, 8r, s,
-2b, 3b, 1k and 4k are controls (see pipelines/README.md). With no --scenarios,
-everything runs except controls whose extra data doesn't exist yet (2b and 3b
-need --plain-synthetic-dir, 1k and 4k need --extended-splits); those are skipped
-with a message.
+--scenarios takes scenario names (the script names in pipelines/scenarios/, e.g.
+linear_real__helper_aug) or their labels (1-8 for the proposal's scenarios, 0, 3C,
+2A, ... for controls; see pipelines/README.md). With no --scenarios, everything
+runs except controls whose extra data doesn't exist yet (*_extrareal need
+--extended-splits, *_aug need --augmented-dir); those are skipped with a message.
+
+Scenarios 4, 8 and 8C fine-tune the same main model (real images only), so with
+the same seed it is trained once, by whichever runs first, and loaded by the
+others (see runner.py, --checkpoint-dir).
 
 Writes results/<scenario>_seed<N>.json for every run, results/summary.csv (one row
 per run) and results/summary_mean_std.csv (mean, std and count per scenario).
-Full fine-tuning scenarios (4, 5, 8, 8r, 4k) use --finetune-seeds because they
-are the expensive ones; the rest use --seeds.
+Full fine-tuning scenarios (finetune_*) use --finetune-seeds because they are the
+expensive ones; the rest use --seeds.
 
     python -m pipelines.run_all --pilot [--scenarios 1 2 4 5 6 7] [--linear-steps 2000 --ft-steps 1000 ...]
 
@@ -28,37 +33,43 @@ import pkgutil
 
 import pandas as pd
 
-import pipelines
+import pipelines.scenarios
+from pipelines import costs
 from pipelines.runner import data_sources, parse_args, run
 
 METRICS = ["test_accuracy", "test_macro_f1", "train_seconds", "train_peak_gpu_mb", "inference_ms_per_image",
            "inference_peak_gpu_mb", "main_val_accuracy", "helper_val_accuracy", "combined_val_accuracy",
-           "helper_weight", "main_best_step", "helper_best_step"]
+           "helper_weight", "main_best_step", "helper_best_step", "flops_train_total", "flops_inference_per_image",
+           "main_training_seconds", "feature_extraction_seconds", "helper_training_seconds"]
 STEP_FLAGS = {"linear": "--linear-steps", "finetune": "--ft-steps", "helper": "--helper-steps"}
 
 
-def scenario_id(module_name):
-    """'scenario3r_linear_real_helper_real' -> '3r'."""
-    return module_name.split("_")[0].removeprefix("scenario")
-
-
-def sort_key(sid):
-    """Numbers first, in order, each followed by its controls (3, 3b, 3r); then lettered IDs like 's'."""
-    digits = "".join(ch for ch in sid if ch.isdigit())
-    return (int(digits) if digits else 100, sid)
+def sort_key(scenario):
+    """Proposal order by label: each scenario followed by its controls (3, 3C); then S."""
+    digits = "".join(ch for ch in scenario.label if ch.isdigit())
+    return (int(digits) if digits else 100, scenario.label)
 
 
 def all_scenarios():
-    names = [m.name for m in pkgutil.iter_modules(pipelines.__path__) if m.name.startswith("scenario")]
-    found = {scenario_id(name): importlib.import_module(f"pipelines.{name}").SCENARIO for name in names}
-    return {sid: found[sid] for sid in sorted(found, key=sort_key)}
+    """Every scenario in pipelines/scenarios/, by name, in proposal order."""
+    found = [importlib.import_module(f"pipelines.scenarios.{m.name}").SCENARIO
+             for m in pkgutil.iter_modules(pipelines.scenarios.__path__)]
+    return {s.name: s for s in sorted(found, key=sort_key)}
+
+
+def resolve(choice, scenarios):
+    """A scenario name, or a label such as 3 or 3c (any case)."""
+    if choice in scenarios:
+        return choice
+    by_label = {s.label.lower(): name for name, s in scenarios.items()}
+    return by_label.get(choice.lower())
 
 
 def missing_data(scenario, args):
     """Why a scenario can't run yet (its synthetic folder or extended splits are missing), or None."""
     synthetic, extended = data_sources(scenario, args)
     if synthetic and not (synthetic.is_dir() and any(p.is_dir() for p in synthetic.iterdir())):
-        return f"no synthetic images in {synthetic}"
+        return f"no images in {synthetic}"
     if extended and not (extended / "train.csv").exists():
         return f"no {extended / 'train.csv'} (make it with extend_real.py)"
     return None
@@ -73,12 +84,14 @@ def write_summary(results, out_dir):
     stats = rows.groupby("name", sort=False)[metrics].agg(["mean", "std"])
     stats.columns = [f"{metric}_{stat}" for metric, stat in stats.columns]
     stats.insert(0, "n_seeds", rows.groupby("name", sort=False).size())
+    stats.insert(0, "label", rows.groupby("name", sort=False)["label"].first())
     stats.reset_index().to_csv(out_dir / "summary_mean_std.csv", index=False)
 
     print(f"\nWrote {out_dir / 'summary.csv'} and {out_dir / 'summary_mean_std.csv'}")
     for name, row in stats.iterrows():
         std = 0.0 if pd.isna(row["test_accuracy_std"]) else row["test_accuracy_std"]
-        print(f"  {name:45s} test accuracy {row['test_accuracy_mean']:.4f} ± {std:.4f}  (n={int(row['n_seeds'])})")
+        print(f"  {row['label']:>3s} {name:30s} test accuracy {row['test_accuracy_mean']:.4f} ± {std:.4f}  (n={int(row['n_seeds'])})")
+    costs.write_costs(rows, out_dir)
 
 
 def plateau_step(curve, tolerance):
@@ -113,7 +126,7 @@ def write_pilot(results, out_dir, eval_every, tolerance):
 
 def main():
     pick = argparse.ArgumentParser(add_help=False)
-    pick.add_argument("--scenarios", type=str.lower, nargs="+", help="Scenario IDs, e.g. 1 3 8 3r 0")
+    pick.add_argument("--scenarios", nargs="+", help="Scenario names or labels, e.g. linear_real 3 3C")
     pick.add_argument("--seeds", type=int, nargs="+", default=[0, 1, 2, 3, 4])
     pick.add_argument("--finetune-seeds", type=int, nargs="+", default=[0, 1, 2])
     pick.add_argument("--pilot", action="store_true")
@@ -124,11 +137,13 @@ def main():
         args.out_dir = args.out_dir / "pilot"
 
     scenarios = all_scenarios()
-    unknown = [sid for sid in chosen.scenarios or [] if sid not in scenarios]
+    names = [resolve(choice, scenarios) for choice in chosen.scenarios or []]
+    unknown = [choice for choice, name in zip(chosen.scenarios or [], names) if name is None]
     if unknown:
-        raise SystemExit(f"Unknown scenario IDs {unknown}; choose from {list(scenarios)}")
+        raise SystemExit(f"Unknown scenarios {unknown}; choose from: "
+                         + ", ".join(f"{s.name} ({s.label})" for s in scenarios.values()))
     todo = []
-    for sid in chosen.scenarios or scenarios:
+    for sid in names or scenarios:
         reason = missing_data(scenarios[sid], args)
         if reason and chosen.scenarios:
             raise SystemExit(f"Can't run scenario {sid}: {reason}")

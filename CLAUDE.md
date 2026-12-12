@@ -12,18 +12,24 @@ DataDream (Kim et al., 2024). Main dataset: FungiTastic (Picek et al., 2025).
   - `prepare_splits.py` — builds `data/splits/` and links the real training images into `data/real/seed<N>/`.
   - `datadream_setup.py` — registers our dataset inside the DataDream code and writes its `local.yaml` files.
   - `collect_synthetic.py` — copies generated images to `data/synthetic/` and writes `manifest.csv` and `generation.json`.
-  - `scenario1_*.py` … `scenario8_*.py` — one script per scenario; `run_all.py` runs them and writes `results/summary.csv`.
-  - Controls: `scenario0_*`, `scenario3r_*`, `scenario8r_*`, `scenarios_*` (S), `scenario2b_*`, `scenario3b_*`,
-    `scenario1k_*`, `scenario4k_*`. `run_all --scenarios` takes these IDs (e.g. `1 3 3r 0`).
-  - `extend_real.py` — copy of the splits with more real training images per class (for 1K/4K and the 1×k curve).
+  - `scenarios/` — one script per scenario (the proposal's 8 and 8 controls), named
+    `<main>_<data>[__helper_<data>]`, e.g. `linear_real__helper_synth`; see "Scenarios" below.
+    `run_all.py` runs them and writes `results/summary.csv`; `--scenarios` takes names or labels (`3`, `3C`).
+  - `extend_real.py` — copy of the splits with more real training images per class (for 1K and the 1×k curve).
+  - `make_augmented.py` — 200 augmented copies per class of the real training images (for 2A, 5A, 7A, 3C, 8C).
   - `common.py` (data, models, training, evaluation) and `runner.py` (scenario flow and options).
-- `datadream.sh` — install, download, setup, train, generate, collect; generate-plain and collect-plain for 2B/3B.
+  - `flops.py` — counts FLOPs per image for each model part; `runner.py` multiplies by the work each run does.
+  - `synthetic_cost.py` — FLOPs of DataDream training and generation (run on the VM), written to `cost.json`
+    beside each image set. `costs.py` — `results/costs.csv`: each scenario's own cost plus its data's one-off cost.
+- `datadream.sh` — install, download, setup, train, generate, collect, cost. train/generate save wall time,
+  GPU and peak memory in `outputs/costs/`.
 - `DataDream/` — git submodule of github.com/ExplainableML/DataDream, pinned at `a71515f`.
   `datadream_setup.py` edits files inside it; those edits are generated, never commit them
   into the submodule (`git -C DataDream checkout -- .` undoes them).
-- `data/splits/`, `data/splits_real*/`, and `manifest.csv` + `generation.json` in `data/synthetic/` and
-  `data/synthetic_plain/` — commit these.
-  `data/real/` (links), synthetic images, `outputs/`, `results/` and `models/` are git-ignored.
+- `data/splits/`, `data/splits_real*/`, and `manifest.csv` + `generation.json` + `cost.json` in `data/synthetic/`
+  and `data/augmented/` — commit these.
+  `data/real/` (links), synthetic images, `outputs/` (incl. saved fine-tuned models in `outputs/checkpoints/`),
+  `results/` and `models/` are git-ignored.
 - `dataloader.py` — the earlier loader with a random split; the pipelines do not use it.
 
 Run everything from the repo root, e.g. `python -m pipelines.run_all`. Local Python env: `ss-env/`.
@@ -42,36 +48,55 @@ gcloud compute ssh synthetic-sidekick-gpu \
   --tunnel-through-iap
 ```
 
-## The 8 scenarios
+## Scenarios
 
-| # | Main model | Main model data | Helper data |
-|---|---|---|---|
-| 1 | frozen backbone, final layer | real | — |
-| 2 | frozen backbone, final layer | real + synthetic | — |
-| 3 | frozen backbone, final layer | real | synthetic |
-| 4 | full fine-tuning | real | — |
-| 5 | full fine-tuning | real + synthetic | — |
-| 6 | zero-shot | — | real |
-| 7 | zero-shot | — | real + synthetic |
-| 8 | full fine-tuning | real | synthetic |
+Every scenario is a script in `pipelines/scenarios/`, named
+`<main model>_<its data>[__helper_<helper data>]`:
 
-Measured: test accuracy, macro F1, training time, peak GPU memory, inference latency.
+- **Main model:** `zeroshot` (CLIP untouched), `linear` (frozen backbone, final layer
+  trained), `finetune` (full fine-tuning)
+- **Data:** `real` (the 16 real images per species), `synth` (DataDream images),
+  `aug` (augmented copies of the real images), `extrareal` (more real images per species);
+  two joined with `_` are mixed in one batch
+- **Helper:** `__helper_<data>` adds the MLP helper, trained on that data
 
-## Controls
+The label is the scenario's number in the proposal (1–8), or for a control the label used
+in `documents/experiment_design.md` (e.g. 3C is a control for scenario 3). `run_all
+--scenarios` takes names or labels.
 
-| ID | Script | Same as | What changes | Question |
+**The proposal's 8 scenarios**
+
+| Label | Name | Main model | Main data | Helper data |
 |---|---|---|---|---|
-| 0 | `scenario0_zeroshot.py` | 6, 7 | no training, no helper | How much does any training add? |
-| 3R | `scenario3r_linear_real_helper_real.py` | 3 | helper trains on the real data instead of synthetic | Is 3's gain from synthetic images or from combining two models? |
-| 8R | `scenario8r_finetune_real_helper_real.py` | 8 | helper trains on the real data instead of synthetic | The same, for full fine-tuning |
-| S | `scenarios_linear_synthetic.py` | 1 | final layer trains on synthetic only | How informative are the synthetic images on their own? |
-| 2B | `scenario2b_linear_mixed_plain_sd.py` | 2 | synthetic images from plain SD 2.1 (no DataDream) | Is DataDream's adaptation worth it when mixing? |
-| 3B | `scenario3b_linear_real_helper_plain_sd.py` | 3 | helper on plain SD 2.1 images | The same, for the helper |
-| 1K | `scenario1k_linear_real_extended.py` | 1 | more real images per class (e.g. 64) | Is a synthetic image worth as much as a real one? |
-| 4K | `scenario4k_finetune_real_extended.py` | 4 | more real images per class | The same, for full fine-tuning |
+| 1 | `linear_real` | final layer | real | — |
+| 2 | `linear_real_synth` | final layer | real + synthetic | — |
+| 3 | `linear_real__helper_synth` | final layer | real | synthetic |
+| 4 | `finetune_real` | full fine-tuning | real | — |
+| 5 | `finetune_real_synth` | full fine-tuning | real + synthetic | — |
+| 6 | `zeroshot__helper_real` | zero-shot | — | real |
+| 7 | `zeroshot__helper_real_synth` | zero-shot | — | real + synthetic |
+| 8 | `finetune_real__helper_synth` | full fine-tuning | real | synthetic |
 
-Still planned, not built: augmentation controls 2A, 5A, 7A and augmented-real helpers 3C, 8C
-(`documents/experiment_design.md`).
+**Controls.** Each copies a scenario and changes one thing, so the difference between
+the pair comes from that one thing.
+
+| Label | Name | Compare with | What changes | Question |
+|---|---|---|---|---|
+| 0 | `zeroshot` | 6, 7, all | no training, no helper | How much does any training add? |
+| S | `linear_synth` | 0, 1 | final layer trains on synthetic only | Are the synthetic images informative on their own? |
+| 3C | `linear_real__helper_aug` | 3 | helper on augmented real images | Is 3's gain from synthetic images, or just from averaging in a second model? |
+| 8C | `finetune_real__helper_aug` | 8 | helper on augmented real images | The same, for full fine-tuning |
+| 2A | `linear_real_aug` | 2 | augmented real instead of synthetic | Is mixing synthetic better than mixing augmentation? |
+| 5A | `finetune_real_aug` | 5 | augmented real instead of synthetic | The same, for full fine-tuning |
+| 7A | `zeroshot__helper_real_aug` | 7 | augmented real instead of synthetic | Does synthetic help the zero-shot helper more than augmentation? |
+| 1K | `linear_extrareal` | 1, 2, 3 | more real images instead of synthetic | Is a synthetic image worth as much as a real one? |
+
+The `*_aug` controls need `data/augmented` and `*_extrareal` needs extended splits; see
+`pipelines/README.md` step 5. `run_all` skips them, with a message, until that data exists.
+
+Measured: test accuracy, macro F1, training FLOPs and time (split by phase), peak GPU memory,
+inference FLOPs and latency per image, and the one-off FLOPs and GPU time of each image set
+(`results/costs.csv`).
 
 ## Decisions and why
 
@@ -147,6 +172,20 @@ Still planned, not built: augmentation controls 2A, 5A, 7A and augmented-real he
   per scenario (that adds noise without changing the comparison).
 - **Compute is reported in two parts:** the one-off synthetic cost (DataDream training +
   generation, shared by all synthetic scenarios) and each scenario's own training cost.
+  `results/costs.csv` puts both side by side, plus their sum (the cost if a scenario were run alone).
+- **FLOPs as well as time.** Time depends on the GPU, data loading and whatever else runs on
+  the VM; FLOPs don't, so they are the comparison that holds up across machines and papers.
+  Both are reported, since FLOPs leave out data loading and memory traffic. Counted with
+  PyTorch's `torch.utils.flop_counter` (2 FLOPs per multiply-add; matmul, conv, attention;
+  element-wise work and the optimizer are left out, a few percent). Each part is measured
+  once on one image and multiplied by the images a run processes (exact, since every image
+  costs the same, and no slowdown). Counted for a run: zero-shot head (text encoder),
+  main training, feature extraction, helper training, every validation check; inference
+  per test image. One-off: DataDream training (VAE + text encoder + U-Net with LoRA, forward
+  and backward, at 512) and generation (50 U-Net steps with guidance, VAE decoding, at 768),
+  CLIP ViT-B/16 is 35.1 GFLOPs per image forward, ~106 for a
+  training step. Augmentation is CPU image processing, recorded as time with 0 FLOPs; extra
+  real images cost no compute.
 - **Main model = CLIP image encoder + linear head initialised from the prompt's text
   embeddings.** Zero-shot uses it as is; final-layer scenarios train only the head on cached
   features; full fine-tuning trains encoder and head (AdamW, lr 1e-5, cosine). The epoch with
@@ -163,16 +202,36 @@ Still planned, not built: augmentation controls 2A, 5A, 7A and augmented-real he
   the write-up). If two scenarios you compare differ by less than about one std, add seeds
   for just those.
 
-- **Every comparison has a control that changes one thing.** 0 is the floor. 3R and 8R
-  keep the helper but train it on the same real data, so a win for 3 or 8 counts only if it
-  beats them: combining two models with a tuned weight usually helps a little whatever the
-  helper learned. S measures the synthetic set on its own. 2B and 3B (plain SD 2.1, same
-  prompt and count) test whether DataDream's adaptation matters. 1K and 4K add real images
-  instead of synthetic (Geng et al.'s question: is a synthetic image worth a real one?);
-  their splits keep the same classes, val, test and original 16 images, and DataDream stays
-  on the 16. Controls with extra data are skipped until it exists, so the main runs never wait.
-- **DataDream's `generate.py` rejects its own plain mode** (`assert mode == "datadream" and
-  n_shot >= 1`); `datadream_setup.py` rewrites the check so `generate-plain` works.
+- **Every comparison has a control that changes one thing.** 0 is the floor. 3C and 8C
+  keep the helper but train it on augmented real images, so a win for 3 or 8 counts only if
+  it beats them: combining two models with a tuned weight usually helps a little whatever
+  the helper learned. 2A, 5A and 7A put augmented real images where the synthetic ones go.
+  S measures the synthetic set on its own. 1K adds real images instead of synthetic (Geng
+  et al.'s question: is a synthetic image worth a real one?); its splits keep the same
+  classes, val, test and original 16 images, and DataDream stays on the 16. Controls with
+  extra data are skipped until it exists, so the main runs never wait.
+- **Controls cut on 2026-12-11 to save compute** (recoverable from git history): 3R and 8R
+  (helper on the plain real images: a weaker version of 3C/8C's question), 2B and 3B
+  (plain SD 2.1: a second ~12-hour generation run; "is DataDream needed?" is left out of
+  the paper), 4K (full fine-tuning at several real-data sizes × 3 seeds; 1K gives the
+  curve cheaply). 16 scenarios remain; S and 1K are optional analysis runs.
+- **Scenarios 4, 8 and 8C share one fine-tuned main model per seed.** All three fine-tune
+  on the same real images with the same seed, so the first to run saves the model in
+  `outputs/checkpoints/` and the others load it (file name = fingerprint of code, data, seed
+  and settings; `--no-reuse-finetuned` retrains). With the cuts above, full fine-tuning
+  runs drop from 9 to 3 per seed (4, 5, 5A), and reuse makes 4, 8 and 8C differ only in the helper (GPU training is not
+  bit-for-bit repeatable, so retraining would give slightly different main models). A run
+  that loads the model reports the original training's time, FLOPs and memory as its own.
+  The helper's seed is reset after the main model, so it doesn't depend on trained vs loaded.
+- **Augmentation controls use a fixed, saved set of augmented images, built like the
+  synthetic set**: 200 per class (the synthetic count) from the 16 real training images,
+  `TrivialAugmentWide` with default settings (one random operation at a random strength,
+  nothing to tune) after resizing the shorter side to 256 (near CLIP's 224, so strengths
+  mean what the policy intends), seed 0, with a manifest. Each control swaps it in exactly
+  where its scenario uses synthetic images, same batches and steps. A fixed pool rather
+  than fresh augmentation each step, so final-layer and helper training can still cache
+  features, every control sees the same images, and the comparison is pool-for-pool with
+  the synthetic set.
 
 ### Tracking
 
@@ -181,26 +240,31 @@ Still planned, not built: augmentation controls 2A, 5A, 7A and augmented-real he
   `generation.json` records settings, the DataDream commit and an MD5 of `train.csv`. Commit both.
 - Each run writes `results/<scenario>_seed<N>.json` with the seed, git commit (and whether
   there were uncommitted changes), DataDream commit, an MD5 of the split files, an MD5 of
-  the synthetic set's `manifest.csv`, every setting, and the validation curves.
-  `summary.csv` has one row per run, `summary_mean_std.csv` mean ± std per scenario.
+  the synthetic set's `manifest.csv`, every setting, the validation curves, and its FLOPs and time per phase.
+  `summary.csv` has one row per run, `summary_mean_std.csv` mean ± std per scenario, `costs.csv` cost per scenario.
+- `cost.json` beside each image set (`data/synthetic/`, `data/augmented/`)
+  records its one-off FLOPs, time, GPU and peak memory. Commit it.
   Commit the code before final runs so results point at an exact commit.
 
 ## Status and to-do
 
 Done and tested on small fake data (CPU): splits (both dataset types), DataDream
 registration, collecting synthetic images, step-based training with real + synthetic
-batches, the pilot, seeds with mean ± std, and result tracking.
+batches, the pilot, seeds with mean ± std, result tracking, and FLOP and time accounting
+(`synthetic_cost.py` tested on a tiny random Stable Diffusion; run it for real on the VM).
 
 Not done yet:
 1. Download FungiTastic-Mini on the GPU VM (steps in `rundatasets_README.md`). The metadata
    columns were checked on 2026-12-11 and match the code; the image folder layout was not
    (`--image-root` takes several folders in case each split has its own).
-2. First real DataDream run: package versions are unpinned (`diffusers`, `peft`,
-   `transformers`), so the first run may need pins; measure training and generation time.
+2. First real DataDream run: package versions are pinned in `datadream.sh install`. Training
+   finished on 2026-12-11 (12,000 steps, 3 h 47 min on the L4); generation of 6,000 images was
+   running overnight (~8 images/min, ~12 h). Then `collect` and `cost`.
 3. Look at a grid of generated images next to real ones before running the scenarios.
 4. Pilot (`run_all --pilot`, plus a few learning rates) to fix the step counts, then the full runs.
-5. Controls 0, 3R, 8R, S, 2B, 3B, 1K, 4K are built (tested on fake data); 2B/3B need
-   `generate-plain` + `collect-plain` on the VM, 1K/4K need `extend_real.py`.
-6. Still planned in `documents/experiment_design.md`: augmentation controls (2A, 5A, 7A,
-   3C, 8C), synthetic subsets, calibration, per-species accuracy, unknown-species detection,
-   forgetting (problem statement and rationale are there too).
+5. Controls 0, S and 1K are built (tested on fake data); 1K needs `extend_real.py`.
+6. Augmentation controls 2A, 5A, 7A, 3C, 8C are built (tested on fake data); they need
+   `python -m pipelines.make_augmented` on the VM.
+7. Still planned in `documents/experiment_design.md`: synthetic subsets, calibration,
+   per-species accuracy, unknown-species detection, forgetting (problem statement and
+   rationale are there too).

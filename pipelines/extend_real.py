@@ -1,4 +1,4 @@
-"""Make a copy of the splits with more real training images per class (controls 1K and 4K, the 1×k curve).
+"""Make a copy of the splits with more real training images per class (control 1K, the 1×k curve).
 
 Everything except train.csv is copied unchanged: the same classes, prompt,
 validation and test images. The new train.csv keeps all of the original
@@ -13,7 +13,7 @@ original 16.
 
     python -m pipelines.extend_real --shots 64 --out data/splits_real64 --image-folder <path>/Images
 
-Then run scenarios 1K and 4K with --extended-splits data/splits_real64.
+Then run scenario 1K with --extended-splits data/splits_real64.
 """
 import argparse
 import json

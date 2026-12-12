@@ -1,36 +1,58 @@
 # Pipelines
 
-One script per experiment scenario from the proposal. Every scenario uses the same
+One script per experiment scenario: the proposal's 8 and 8 controls. Every scenario uses the same
 data splits, the same synthetic images and the same CLIP ViT-B/16 backbone, and is
 evaluated on the real test images.
 
-| # | Script | Main model | Main model data | Helper data |
-|---|--------|------------|-----------------|-------------|
-| 1 | `scenario1_linear_real.py` | frozen backbone, final layer | real | none |
-| 2 | `scenario2_linear_mixed.py` | frozen backbone, final layer | real + synthetic | none |
-| 3 | `scenario3_linear_real_helper_synthetic.py` | frozen backbone, final layer | real | synthetic |
-| 4 | `scenario4_finetune_real.py` | full fine-tuning | real | none |
-| 5 | `scenario5_finetune_mixed.py` | full fine-tuning | real + synthetic | none |
-| 6 | `scenario6_zeroshot_helper_real.py` | zero-shot | none | real |
-| 7 | `scenario7_zeroshot_helper_mixed.py` | zero-shot | none | real + synthetic |
-| 8 | `scenario8_finetune_real_helper_synthetic.py` | full fine-tuning | real | synthetic |
+Every scenario is a script in `pipelines/scenarios/`, named
+`<main model>_<its data>[__helper_<helper data>]`:
+
+- **Main model:** `zeroshot` (CLIP untouched), `linear` (frozen backbone, final layer
+  trained), `finetune` (full fine-tuning)
+- **Data:** `real` (the 16 real images per species), `synth` (DataDream images),
+  `aug` (augmented copies of the real images), `extrareal` (more real images per species);
+  two joined with `_` are mixed in one batch
+- **Helper:** `__helper_<data>` adds the MLP helper, trained on that data
+
+The label is the scenario's number in the proposal (1–8), or for a control the label used
+in `documents/experiment_design.md` (e.g. 3C is a control for scenario 3). `run_all
+--scenarios` takes names or labels.
+
+**The proposal's 8 scenarios**
+
+| Label | Name | Main model | Main data | Helper data |
+|---|---|---|---|---|
+| 1 | `linear_real` | final layer | real | — |
+| 2 | `linear_real_synth` | final layer | real + synthetic | — |
+| 3 | `linear_real__helper_synth` | final layer | real | synthetic |
+| 4 | `finetune_real` | full fine-tuning | real | — |
+| 5 | `finetune_real_synth` | full fine-tuning | real + synthetic | — |
+| 6 | `zeroshot__helper_real` | zero-shot | — | real |
+| 7 | `zeroshot__helper_real_synth` | zero-shot | — | real + synthetic |
+| 8 | `finetune_real__helper_synth` | full fine-tuning | real | synthetic |
 
 **Controls.** Each copies a scenario and changes one thing, so the difference between
-the pair comes from that one thing (see `documents/experiment_design.md`).
+the pair comes from that one thing.
 
-| ID | Script | Same as | What changes | Question |
+| Label | Name | Compare with | What changes | Question |
 |---|---|---|---|---|
-| 0 | `scenario0_zeroshot.py` | 6, 7 | no training, no helper | How much does any training add? |
-| 3R | `scenario3r_linear_real_helper_real.py` | 3 | helper trains on the real data instead of synthetic | Is 3's gain from synthetic images or from combining two models? |
-| 8R | `scenario8r_finetune_real_helper_real.py` | 8 | helper trains on the real data instead of synthetic | The same, for full fine-tuning |
-| S | `scenarios_linear_synthetic.py` | 1 | final layer trains on synthetic only | How informative are the synthetic images on their own? |
-| 2B | `scenario2b_linear_mixed_plain_sd.py` | 2 | synthetic images from plain SD 2.1 (no DataDream) | Is DataDream's adaptation worth it when mixing? |
-| 3B | `scenario3b_linear_real_helper_plain_sd.py` | 3 | helper on plain SD 2.1 images | The same, for the helper |
-| 1K | `scenario1k_linear_real_extended.py` | 1 | more real images per class (e.g. 64) | Is a synthetic image worth as much as a real one? |
-| 4K | `scenario4k_finetune_real_extended.py` | 4 | more real images per class | The same, for full fine-tuning |
+| 0 | `zeroshot` | 6, 7, all | no training, no helper | How much does any training add? |
+| S | `linear_synth` | 0, 1 | final layer trains on synthetic only | Are the synthetic images informative on their own? |
+| 3C | `linear_real__helper_aug` | 3 | helper on augmented real images | Is 3's gain from synthetic images, or just from averaging in a second model? |
+| 8C | `finetune_real__helper_aug` | 8 | helper on augmented real images | The same, for full fine-tuning |
+| 2A | `linear_real_aug` | 2 | augmented real instead of synthetic | Is mixing synthetic better than mixing augmentation? |
+| 5A | `finetune_real_aug` | 5 | augmented real instead of synthetic | The same, for full fine-tuning |
+| 7A | `zeroshot__helper_real_aug` | 7 | augmented real instead of synthetic | Does synthetic help the zero-shot helper more than augmentation? |
+| 1K | `linear_extrareal` | 1, 2, 3 | more real images instead of synthetic | Is a synthetic image worth as much as a real one? |
 
-2B and 3B need a second synthetic set, and 1K and 4K need extended splits; see step 5.
-`run_all` skips them, with a message, until that data exists.
+The `*_aug` controls need `data/augmented` and `*_extrareal` needs extended splits; see
+step 5. `run_all` skips them, with a message, until that data exists. S and 1K are
+analysis runs: cheap, but optional if time runs short.
+
+**Removed on 2026-12-11** (to save compute; recoverable from git history):
+3R and 8R (helper on the plain real images; 3C and 8C ask the same question more
+strongly), 2B and 3B (plain Stable Diffusion; needed a second ~12-hour generation run),
+and 4K (more real images with full fine-tuning; 1K gives the same curve cheaply).
 
 ## Steps
 
@@ -109,28 +131,36 @@ Run all commands from the repository root.
 
    ```bash
    python -m pipelines.run_all --linear-steps <N> --helper-steps <N> --ft-steps <N>
-   python -m pipelines.run_all --scenarios 2 3 3r --seeds 0 1 2 3 4 5 6 ...   # more seeds where needed
+   python -m pipelines.run_all --scenarios linear_real_synth linear_real__helper_synth linear_real__helper_aug \
+       --seeds 0 1 2 3 4 5 6   # more seeds where needed (labels work too: --scenarios 2 3 3C)
    ```
 
-   Full fine-tuning scenarios (4, 5, 8, 8R, 4K; the expensive ones) use `--finetune-seeds`
+   Full fine-tuning scenarios (`finetune_*`, the expensive ones) use `--finetune-seeds`
    (default 0 1 2); the others use `--seeds` (default 0–4). A single scenario can also be
-   run on its own, e.g. `python -m pipelines.scenario3_linear_real_helper_synthetic --seed 0`.
+   run on its own, e.g. `python -m pipelines.scenarios.linear_real__helper_synth --seed 0`.
    Run any script with `--help` to see every option.
 
-5. **Extra data for controls 2B, 3B, 1K and 4K.**
+   Scenarios 4, 8 and 8C fine-tune the same main model (real images only, same seed), so
+   it is trained once and reused; see "What each run does".
+
+5. **Extra data for the controls.**
 
    ```bash
-   bash datadream.sh generate-plain   # plain SD 2.1, same prompt and count, no DataDream training
-   bash datadream.sh collect-plain    # -> data/synthetic_plain/ (+ manifest.csv, generation.json)
+   python -m pipelines.make_augmented     # 2A, 5A, 7A, 3C, 8C -> data/augmented/ (CPU, minutes)
    python -m pipelines.extend_real --shots 64 --out data/splits_real64 \
        --metadata <the same CSVs as step 1> --image-root <the same folders>
    ```
+
+   `make_augmented.py` makes 200 augmented copies per class (the size of the synthetic set)
+   from the 16 real training images only, with `TrivialAugmentWide`, and writes a manifest.
+   The controls use them exactly where their scenario uses synthetic images, with the same
+   batch sizes and steps.
 
    `extend_real.py` copies the splits and adds real training images until each class has
    `--shots`: the same classes, validation and test images, and the original 16 training
    images plus new ones (from new observations first). For the 1×k curve, make several
    (e.g. `--shots 24`, `32`, `48`, each with its own `--out`) and run 1K once per folder:
-   `python -m pipelines.run_all --scenarios 1k --extended-splits data/splits_real32 --out-dir results/real32`.
+   `python -m pipelines.run_all --scenarios linear_extrareal --extended-splits data/splits_real32 --out-dir results/real32`.
 
 ## What each run does
 
@@ -146,23 +176,43 @@ Run all commands from the repository root.
   trained, on cached features. In full fine-tuning scenarios the encoder and head are
   trained together. Validation accuracy is checked before training and every
   `--eval-every` steps, and the best checkpoint is kept.
+- **Reusing a fine-tuned model.** After full fine-tuning, the main model is saved in
+  `--checkpoint-dir` (default `outputs/checkpoints/`, about 350 MB each). Its file name is a
+  fingerprint of everything the training depends on: the code in `common.py` and
+  `runner.py`, the split files, the main model's data (and the synthetic set's manifest if
+  it uses one), the seed and the settings. A later run that would train an identical model
+  loads it instead. In practice this means 4, 8 and 8C: per seed, the first of them to run
+  fine-tunes and the other two load it, so they share one main model and differ only in
+  the helper. A run that loads the model reports the original training's time, FLOPs and
+  peak memory as its own (its costs are what it would cost alone) and records
+  `main_reused_from`. The helper's random seed is reset after the main model, so it is
+  the same whether that model was trained or loaded. Pass `--no-reuse-finetuned` to always
+  retrain. Delete `outputs/checkpoints/` to free the space once the runs are finished.
 - **Helper.** The helper is an MLP (features → 256 → ReLU → classes). It trains on image
   features from the main model's encoder, after the main model is finished and frozen.
   The final prediction is `(1 - w) · p_main + w · p_helper`, where `w` is picked from
   0, 0.05, …, 1 by real validation accuracy.
 - **Outputs.** Each run writes `results/<scenario>_seed<N>.json` with:
   - test accuracy and macro F1
-  - training time: all training work, including feature extraction
+  - training time: all training work, including feature extraction, and the time of each
+    phase (main training, feature extraction, helper training)
+  - training FLOPs, split the same way, plus validation checks and the zero-shot head,
+    and the FLOPs per image of each model part (see `flops.py`)
   - peak GPU memory during training and during inference
-  - inference latency per image
+  - inference latency and FLOPs per image
   - validation accuracy of the main model, the helper and the combination, the chosen
     helper weight, the best steps and the full validation curves
   - what it was made from: seed, git commit (and whether there were uncommitted changes),
     DataDream commit, a fingerprint of the split files, a fingerprint of the synthetic set
     (its `manifest.csv`), and every setting
 
-  `run_all` also writes `results/summary.csv` (one row per run) and
-  `results/summary_mean_std.csv` (mean, std and number of seeds per scenario).
+  `run_all` also writes `results/summary.csv` (one row per run),
+  `results/summary_mean_std.csv` (mean, std and number of seeds per scenario) and
+  `results/costs.csv`: per scenario, its own training cost (FLOPs, time, memory), its
+  inference cost, and the one-off cost of the image set it uses (from that set's
+  `cost.json`; `bash datadream.sh cost` writes the DataDream one,
+  `make_augmented.py` the augmented one). Rerun `python -m pipelines.costs` after adding a
+  `cost.json` to refresh the table without rerunning anything.
   Commit your code before the final runs, so each result points at an exact commit.
 
 All the shared code is in `common.py`, `runner.py` defines the scenario flow, and

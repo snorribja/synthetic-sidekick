@@ -61,14 +61,6 @@ def register_word(path, dataset, word):
     path.write_text("".join(lines))
 
 
-def allow_plain_generation(path):
-    """generate.py's check `mode == "datadream" and n_shot >= 1` rejects --mode=zeroshot (plain Stable
-    Diffusion, used for controls 2B and 3B); make it check n_shot only in datadream mode."""
-    text = path.read_text()
-    path.write_text(text.replace('assert mode == "datadream" and n_shot >= 1',
-                                 'assert mode != "datadream" or n_shot >= 1'))
-
-
 def write_yaml(path, values):
     """Tiny YAML writer (JSON strings are valid YAML), so PyYAML is not needed here."""
     out = []
@@ -92,7 +84,6 @@ def main():
     register_classes(DD / "generate/util.py", args.dataset, classes)
     register_word(DD / "DataDream/datadream.py", args.dataset, word)
     register_word(DD / "generate/generate.py", args.dataset, word)
-    allow_plain_generation(DD / "generate/generate.py")
 
     sd = {"sd2.1": args.sd_dir.resolve()}
     write_yaml(DD / "DataDream/local.yaml", {"fewshot_data_dir": {args.dataset: args.real_dir.resolve()}, "model_dir": sd})
