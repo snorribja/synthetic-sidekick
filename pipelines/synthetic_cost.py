@@ -19,6 +19,17 @@ images. Each step costs the same whatever the image, so this is exact.
 
 Writes cost.json next to manifest.csv in --synthetic-dir, which pipelines/costs.py
 reads to add each scenario's share. Commit it.
+
+If a step ran without datadream.sh's timing (no outputs/costs/<step>.json), give its
+wall time by hand; --times-only adds it to an existing cost.json without loading
+Stable Diffusion or recounting FLOPs:
+
+    python -m pipelines.synthetic_cost --times-only --seconds train=13633 \
+        --seconds-from-images generate=outputs/generated/.../train
+
+--seconds-from-images takes the time between the first and the last image written to
+that folder (it misses the time to the first image, a few seconds). Times given this
+way are marked "seconds_source" in cost.json.
 """
 import argparse
 import json
@@ -50,7 +61,46 @@ def parse_args(argv=None):
     p.add_argument("--inference-steps", type=int, default=50)
     p.add_argument("--guidance-scale", type=float, default=2.0)
     p.add_argument("--device", default="cuda" if torch.cuda.is_available() else "cpu")
+    p.add_argument("--seconds", nargs="+", default=[], metavar="STEP=SECONDS",
+                   help="Wall time of a step (train, generate) that has no timing file")
+    p.add_argument("--seconds-from-images", nargs="+", default=[], metavar="STEP=FOLDER",
+                   help="Wall time of a step from the first and last image file it wrote")
+    p.add_argument("--times-only", action="store_true",
+                   help="Only add the times to an existing cost.json; don't recount FLOPs")
     return p.parse_args(argv)
+
+
+PART_OF_STEP = {"train": "datadream_training", "generate": "generation"}
+
+
+def manual_seconds(args):
+    """{step: (seconds, source)} from --seconds and --seconds-from-images."""
+    out = {}
+    for spec in args.seconds:
+        step, value = spec.split("=", 1)
+        out[step] = (float(value), "given by hand (--seconds)")
+    for spec in args.seconds_from_images:
+        step, folder = spec.split("=", 1)
+        times = [p.stat().st_mtime for p in Path(folder).rglob("*") if p.suffix.lower() in (".png", ".jpg", ".jpeg")]
+        if not times:
+            raise SystemExit(f"No images in {folder}")
+        out[step] = (max(times) - min(times), f"first to last image file in {folder}")
+    unknown = set(out) - set(PART_OF_STEP)
+    if unknown:
+        raise SystemExit(f"Unknown steps {sorted(unknown)}; use {sorted(PART_OF_STEP)}")
+    return out
+
+
+def add_times(cost, manual):
+    """Fill in hand-given times and the total. The total is None while any part has no time."""
+    for step, (seconds, source) in manual.items():
+        part = cost["parts"].get(PART_OF_STEP[step])
+        if part is not None and "seconds" not in part:
+            part.update({"seconds": seconds, "seconds_source": source})
+            part.pop("note", None)
+    times = [part.get("seconds") for part in cost["parts"].values()]
+    cost["gpu_seconds_total"] = None if None in times else sum(times)
+    return cost
 
 
 def load_parts(sd_dir, device):
@@ -119,6 +169,17 @@ def timing(timings_dir, step):
 
 def main(argv=None):
     args = parse_args(argv)
+    manual = manual_seconds(args)
+    if args.times_only:
+        path = args.synthetic_dir / "cost.json"
+        if not path.exists():
+            raise SystemExit(f"No {path}: run this without --times-only first")
+        cost = add_times(json.loads(path.read_text()), manual)
+        path.write_text(json.dumps(cost, indent=2) + "\n")
+        print(f"{path}: GPU seconds {cost['gpu_seconds_total']}")
+        for name, part in cost["parts"].items():
+            print(f"  {name}: {part.get('seconds', '?')} s ({part.get('seconds_source', 'datadream.sh timing')})")
+        return
     classes = pd.read_csv(args.splits / "classes.csv")
     n_train = len(pd.read_csv(args.splits / "train.csv"))
     prompt = (args.splits / "prompt.txt").read_text().strip().format(classes["name"].iloc[0])
@@ -147,7 +208,7 @@ def main(argv=None):
     }
     for folder, cost in sets.items():
         cost["flops_total"] = sum(part["flops"] for part in cost["parts"].values())
-        cost["gpu_seconds_total"] = sum(part.get("seconds", 0) for part in cost["parts"].values())
+        add_times(cost, manual)
         folder.mkdir(parents=True, exist_ok=True)
         (folder / "cost.json").write_text(json.dumps({**cost, **common}, indent=2) + "\n")
         print(f"{cost['set']}: {cost['flops_total']:.3e} FLOPs -> {folder / 'cost.json'}")

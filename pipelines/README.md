@@ -1,6 +1,6 @@
 # Pipelines
 
-One script per experiment scenario: the proposal's 8 and 8 controls. Every scenario uses the same
+One script per experiment scenario: the proposal's 8 and 11 controls. Every scenario uses the same
 data splits, the same synthetic images and the same CLIP ViT-B/16 backbone, and is
 evaluated on the real test images.
 
@@ -44,10 +44,16 @@ the pair comes from that one thing.
 | 5A | `finetune_real_aug` | 5 | augmented real instead of synthetic | The same, for full fine-tuning |
 | 7A | `zeroshot__helper_real_aug` | 7 | augmented real instead of synthetic | Does synthetic help the zero-shot helper more than augmentation? |
 | 1K | `linear_extrareal` | 1, 2, 3 | more real images instead of synthetic | Is a synthetic image worth as much as a real one? |
+| 2AS | `linear_real_aug_synth` | 2A | DataDream images mixed in on top of augmentation | Do synthetic images add anything once the real images are augmented? |
+| 3AS | `linear_real_aug__helper_synth` | 2A, 2AS | 2A plus a helper on DataDream images | The same, with the synthetic images in a helper |
+| 5AS | `finetune_real_aug_synth` | 5A | DataDream images mixed in on top of augmentation | The 2AS question for full fine-tuning (5A was the best pipeline) |
 
 The `*_aug` controls need `data/augmented` and `*_extrareal` needs extended splits; see
 step 5. `run_all` skips them, with a message, until that data exists. S and 1K are
-analysis runs: cheap, but optional if time runs short.
+analysis runs: cheap, but optional if time runs short. 2AS, 3AS and 5AS were added on
+2026-12-12, after the first full run showed augmentation beating the synthetic images; they
+use augmented and DataDream images together (each adds `--synthetic-batch` images per step,
+so their batches are 32 + 32 + 32).
 
 **Removed on 2026-12-11** (to save compute; recoverable from git history):
 3R and 8R (helper on the plain real images; 3C and 8C ask the same question more
@@ -162,6 +168,17 @@ Run all commands from the repository root.
    (e.g. `--shots 24`, `32`, `48`, each with its own `--out`) and run 1K once per folder:
    `python -m pipelines.run_all --scenarios linear_extrareal --extended-splits data/splits_real32 --out-dir results/real32`.
 
+6. **The follow-up experiments** (after the first full run; see "Next experiments"). Commit the
+   code first, then on the VM, in tmux:
+
+   ```bash
+   STOP_VM=1 bash next_runs.sh 2>&1 | tee -a ~/next_runs.log
+   ```
+
+   It runs every step of "Next experiments" in order, each into its own folder under
+   `results/`, and refuses to start with uncommitted changes. `STEPS="lr final"` runs only
+   some steps; the script's header lists them and its other options.
+
 ## What each run does
 
 - **Batches and length.** Training runs for a fixed number of steps per model type
@@ -170,6 +187,13 @@ Run all commands from the repository root.
   `--synthetic-batch` (32) synthetic images when that model uses synthetic data. The real
   part is the same in every scenario, and synthetic data is only ever added on top. Each
   source cycles through all of its images before reusing any.
+- **Loss weight of the non-real images** (`--synthetic-loss-weight w`). By default the loss
+  is the mean over the whole batch, so with 32 real + 32 synthetic images each half counts
+  0.5. With `w`, the loss is `(1 − w) · loss on the real images + w · loss on the others`
+  (several non-real sources share `w` equally). It applies wherever a model mixes real and
+  non-real images: the main model in 2, 5, 2A, … and the helper in 7 and 7A.
+- **Fewer synthetic images** (`--synthetic-per-class n`). Uses the first `n` images of each
+  species (file-name order), so 50 ⊂ 100 ⊂ 200.
 - **Main model.** The model is the CLIP image encoder plus a linear head. The head starts
   from CLIP's text embeddings of the prompt in `prompt.txt`, filled in with each class name.
   In zero-shot scenarios it is used unchanged. In final-layer scenarios only the head is
@@ -193,7 +217,8 @@ Run all commands from the repository root.
   The final prediction is `(1 - w) · p_main + w · p_helper`, where `w` is picked from
   0, 0.05, …, 1 by real validation accuracy.
 - **Outputs.** Each run writes `results/<scenario>_seed<N>.json` with:
-  - test accuracy and macro F1
+  - test accuracy, macro F1, calibration (expected calibration error with 15 bins, and the
+    mean negative log-likelihood), accuracy per species and every test prediction
   - training time: all training work, including feature extraction, and the time of each
     phase (main training, feature extraction, helper training)
   - training FLOPs, split the same way, plus validation checks and the zero-shot head,
@@ -212,7 +237,15 @@ Run all commands from the repository root.
   inference cost, and the one-off cost of the image set it uses (from that set's
   `cost.json`; `bash datadream.sh cost` writes the DataDream one,
   `make_augmented.py` the augmented one). Rerun `python -m pipelines.costs` after adding a
-  `cost.json` to refresh the table without rerunning anything.
+  `cost.json` to refresh the table without rerunning anything. It also writes
+  `results/per_species.csv`: test accuracy per species and scenario, mean over seeds.
+- **Domain gap** (`python -m pipelines.domain_gap`). For the synthetic and augmented sets, a
+  logistic regression on frozen CLIP features learns to tell their images from the real ones
+  (train + val), overall and per species. Its balanced 5-fold error ε gives the proxy
+  A-distance `d_A = 2(1 − 2ε)` (0: can't be told apart; 2: always can). With per-species
+  results in `--results`, it adds each species' gain from synthetic images (2 − 1, 3 − 1,
+  5 − 4, 8 − 4, 7 − 6) and its Spearman correlation with `d_A`. Writes
+  `results/domain_gap.csv` and `domain_gap_correlation.csv`.
   Commit your code before the final runs, so each result points at an exact commit.
 
 All the shared code is in `common.py`, `runner.py` defines the scenario flow, and
@@ -260,44 +293,27 @@ generation's GPU time as 0 s.
 
 ## Next experiments
 
-In order of priority. The times are measured: a final-layer or helper run takes 8–47 s, and a
-full fine-tuning run takes 4–7 min.
+All of these are built and tested on fake data; `next_runs.sh` runs them on the VM (step 6
+above). The times are measured on the L4: a final-layer or helper run takes 8–47 s, and a
+full fine-tuning run takes 4–7 min. About 7 hours in all.
 
-Needed before writing up results:
+| Step in `next_runs.sh` | What | Why | Output |
+|---|---|---|---|
+| `cost` | Adds DataDream's GPU times to `data/synthetic/cost.json`: training 13,633 s (from `dd_train.log`), generation from the first to the last image file (`synthetic_cost.py --times-only`) | `costs.csv` recorded them as 0 s | `data/synthetic/cost.json`, commit it |
+| `lr` | Pilots the final layer and the helper at lr 3e-2, 1e-1 and 3e-1, and picks per model type the best of those and the first run's 1e-2 (mean best validation accuracy over the same scenarios), with that pilot's step count | The first pilot's best rate was the highest tried, and accuracy was still rising (16.6 → 30.2 → 43.4%) | `results/pilot2_lr_*/`, `results/lr_choice.txt` |
+| `final` | Every scenario again with the chosen rates: 5 seeds, and 10 (not 3) for full fine-tuning. Includes the new 2AS, 3AS, 5AS, and records calibration and per-species accuracy | 3 seeds couldn't settle 5 vs 4 or 8 vs 5 (std of the paired difference 3 points); the first run had uncommitted changes | `results/final/` |
+| `gap` | Proxy A-distance per species, joined with the per-species gains | Tests the conjecture: species whose synthetic images are further from the real ones should gain less | `results/final/domain_gap*.csv` |
+| `weight` | 2 and 7 with the non-real share of the loss at 0.1, 0.25 and 0.75 (0.5 is the default, in `final`); `FINETUNE_SWEEPS=1` adds 5 | The bound predicts a smaller weight helps when the gap is large; mixing fixes it at 0.5 | `results/loss_weight_<w>/` |
+| `subsets` | 2, 3, 7 and S with 50 and 100 synthetic images per species (200 is in `final`); `FINETUNE_SWEEPS=1` adds 5 and 8 | Does the small gain grow with more images, or level off? | `results/synth_per_class_<n>/` |
+| `extrareal` | Builds splits with 32 and 64 real images per species and runs 1K on each | How many real images is a synthetic one worth? | `results/extrareal_<k>/`, `data/splits_real*/` |
 
-1. **Redo the final-layer learning rate.** Accuracy was still rising at the top of the grid
-   (16.6 → 30.2 → 43.4% validation for lr 1e-4 → 1e-2). Pilot 3e-2, 1e-1 and 3e-1 for the final
-   layer and the helper. If a higher rate wins, rerun 0, 1, 2, 2A, 3, 3C, S, 6, 7 and 7A with
-   5 seeds each. Under an hour in total.
-2. **More seeds for full fine-tuning.** Go from 3 to 10 seeds for 4, 5, 8, 5A and 8C: about
-   18 min per seed, about 2 h in total. The per-seed difference for 8 − 5 has a standard
-   deviation of 3.1 points, so 3 seeds can't settle mixing vs helper for fine-tuning.
-3. **Commit the code before those runs**, so the final results point at an exact commit.
-
-Needed for the theory section:
-
-4. **Measure the domain gap between synthetic and real images.** Train a classifier to tell real
-   from synthetic CLIP features, overall and per species. Its error gives the proxy
-   A-distance d̂_A = 2(1 − 2·error). Check whether species with a larger gap gain less from
-   synthetic images. Reuses cached features; needs a short new script.
-5. **Vary the synthetic images' weight in the mixed loss.** Mixing now fixes it at ½. Rerun
-   scenario 2 with 0.1, 0.25 and 0.5 to test whether a smaller weight helps when the gap is
-   large. Needs a small new option in `runner.py`.
-
-If time allows:
-
-6. **Synthetic images on top of augmentation**, e.g. `linear_real_aug_synth`,
-   `finetune_real_aug_synth`, or a synthetic helper beside 2A or 5A. Augmentation is free and
-   works better, so this asks whether synthetic images add anything once you already augment.
-7. **1K**, more real images (`extend_real.py --shots 32/64/…`, then `linear_extrareal`):
-   how many real images is a synthetic image worth?
-8. **Fewer synthetic images per species** (50 and 100), as planned in
-   `documents/experiment_design.md`: does the gain grow with more images, or level off?
-9. **Per-species accuracy and calibration**, to see which species synthetic images help or
-   hurt; pairs with 4.
+Calibration and per-species accuracy (item 9 of the earlier list) are now recorded by every
+run, so `final` covers them; `per_species.csv` and `domain_gap.csv` together show which
+species synthetic images help or hurt.
 
 Not planned: plain Stable Diffusion (2B, 3B), which needs a second ~12 h generation run, and
 4K, which 1K covers.
 
-Bookkeeping: write generation's GPU time into `data/synthetic/cost.json` (from the logs:
-DataDream training took 3 h 47 min, generation about 12 h). Then run `python -m pipelines.costs`.
+After the runs: copy `results/` back (e.g. into `results_vm/` again), commit
+`data/synthetic/cost.json` and `data/splits_real*/`, and update the Results tab of
+`documents/pipeline_explainer.html`.

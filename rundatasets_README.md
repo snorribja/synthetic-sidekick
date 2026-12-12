@@ -252,11 +252,11 @@ Commit and push any code changes first, so every result points at an exact commi
 python -m pipelines.run_all --linear-steps <N> --helper-steps <N> --ft-steps <N>
 ```
 
-By default this runs all 16 scenarios and controls: seeds 0–4 for the cheap ones, and seeds
-0–2 for full fine-tuning (4, 5, 8, 5A, 8C). Scenario 4's fine-tuned model is saved in
-`outputs/checkpoints/` (about 350 MB per run) and reused by 8 and 8C, so only 4, 5 and 5A
+By default this runs all 19 scenarios and controls: seeds 0–4 for the cheap ones, and seeds
+0–2 for full fine-tuning (4, 5, 8, 5A, 8C, 5AS). Scenario 4's fine-tuned model is saved in
+`outputs/checkpoints/` (about 350 MB per run) and reused by 8 and 8C, so only 4, 5, 5A and 5AS
 actually fine-tune. Delete `outputs/checkpoints/` when all runs are done. Controls whose
-extra data doesn't exist yet (2A, 5A, 7A, 3C, 8C, 1K) are skipped with a message. The results go to `results/`: one JSON per run, plus
+extra data doesn't exist yet (2A, 5A, 7A, 3C, 8C, 2AS, 3AS, 5AS, 1K) are skipped with a message. The results go to `results/`: one JSON per run, plus
 `summary.csv`, `summary_mean_std.csv` and `costs.csv` (FLOPs and time per scenario, with the
 one-off cost of its images). Copy them to your laptop with `gcloud compute scp
 --recurse` (as above), or upload them wherever the team keeps results. `results/` is

@@ -14,7 +14,8 @@ the same seed it is trained once, by whichever runs first, and loaded by the
 others (see runner.py, --checkpoint-dir).
 
 Writes results/<scenario>_seed<N>.json for every run, results/summary.csv (one row
-per run) and results/summary_mean_std.csv (mean, std and count per scenario).
+per run), results/summary_mean_std.csv (mean, std and count per scenario) and
+results/per_species.csv (test accuracy per species, mean over seeds).
 Full fine-tuning scenarios (finetune_*) use --finetune-seeds because they are the
 expensive ones; the rest use --seeds.
 
@@ -35,9 +36,9 @@ import pandas as pd
 
 import pipelines.scenarios
 from pipelines import costs
-from pipelines.runner import data_sources, parse_args, run
+from pipelines.runner import augmented_source, data_sources, parse_args, run
 
-METRICS = ["test_accuracy", "test_macro_f1", "train_seconds", "train_peak_gpu_mb", "inference_ms_per_image",
+METRICS = ["test_accuracy", "test_macro_f1", "test_ece", "test_nll", "train_seconds", "train_peak_gpu_mb", "inference_ms_per_image",
            "inference_peak_gpu_mb", "main_val_accuracy", "helper_val_accuracy", "combined_val_accuracy",
            "helper_weight", "main_best_step", "helper_best_step", "flops_train_total", "flops_inference_per_image",
            "main_training_seconds", "feature_extraction_seconds", "helper_training_seconds"]
@@ -68,16 +69,31 @@ def resolve(choice, scenarios):
 def missing_data(scenario, args):
     """Why a scenario can't run yet (its synthetic folder or extended splits are missing), or None."""
     synthetic, extended = data_sources(scenario, args)
-    if synthetic and not (synthetic.is_dir() and any(p.is_dir() for p in synthetic.iterdir())):
-        return f"no images in {synthetic}"
+    for folder in (synthetic, augmented_source(scenario, args)):
+        if folder and not (folder.is_dir() and any(p.is_dir() for p in folder.iterdir())):
+            return f"no images in {folder}"
     if extended and not (extended / "train.csv").exists():
         return f"no {extended / 'train.csv'} (make it with extend_real.py)"
     return None
 
 
+PER_RUN_LISTS = ("settings", "test_predictions", "test_per_class_accuracy")
+
+
+def write_per_species(results, out_dir):
+    """per_species.csv: test accuracy per species for every scenario, mean over seeds."""
+    rows = [{"name": r["name"], "label": r["label"], "seed": r["seed"], "class": c, "accuracy": acc}
+            for r in results for c, acc in enumerate(r.get("test_per_class_accuracy") or [])]
+    if not rows:
+        return
+    table = pd.DataFrame(rows).groupby(["label", "name", "class"], sort=False)["accuracy"].agg(["mean", "std", "count"])
+    table.reset_index().to_csv(out_dir / "per_species.csv", index=False)
+    print(f"Wrote {out_dir / 'per_species.csv'}")
+
+
 def write_summary(results, out_dir):
     rows = pd.DataFrame([{k: (", ".join(v) if isinstance(v, (tuple, list)) else v) for k, v in r.items()
-                          if not k.startswith("val_curve") and k != "settings"} for r in results])
+                          if not k.startswith("val_curve") and k not in PER_RUN_LISTS} for r in results])
     rows.to_csv(out_dir / "summary.csv", index=False)
 
     metrics = [m for m in METRICS if m in rows and rows[m].notna().any()]
@@ -92,6 +108,7 @@ def write_summary(results, out_dir):
         std = 0.0 if pd.isna(row["test_accuracy_std"]) else row["test_accuracy_std"]
         print(f"  {row['label']:>3s} {name:30s} test accuracy {row['test_accuracy_mean']:.4f} ± {std:.4f}  (n={int(row['n_seeds'])})")
     costs.write_costs(rows, out_dir)
+    write_per_species(results, out_dir)
 
 
 def plateau_step(curve, tolerance):

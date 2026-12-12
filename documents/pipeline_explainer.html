@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Synthetic Sidekick pipelines</title>
-<meta name="claude:search" content="An interactive explainer and results summary of the 16 experiment pipelines in the Synthetic Sidekick project: the proposal's eight scenarios and eight controls for adapting CLIP with synthetic images. Pick a scenario to see a flow diagram of what data trains which part, what is frozen, and how a helper model is combined, with a grid of scenarios, a table of controls and data sources. A reference card in a Swiss timetable style, black, white and signal red.">
+<meta name="claude:search" content="An interactive explainer and results summary of the 19 experiment pipelines in the Synthetic Sidekick project: the proposal's eight scenarios and eleven controls for adapting CLIP with synthetic images. Pick a scenario to see a flow diagram of what data trains which part, what is frozen, and how a helper model is combined, with a grid of scenarios, a table of controls and data sources. A reference card in a Swiss timetable style, black, white and signal red.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,400..800&display=swap">
 <style>
@@ -125,7 +125,7 @@ a{color:inherit}
 <section class="band" id="top">
 <div class="wrap">
 <h1>Synthetic Sidekick pipelines</h1>
-<p class="lede">16 pipelines share one skeleton: train a main CLIP classifier, optionally add a helper, average their predictions, and test on real 2023 photos of 30 fungus species. They differ only in which parts are trained and what data goes in. Pick one to see it.</p>
+<p class="lede">19 pipelines share one skeleton: train a main CLIP classifier, optionally add a helper, average their predictions, and test on real 2023 photos of 30 fungus species. They differ only in which parts are trained and what data goes in. Pick one to see it.</p>
 
 <div class="pick">
 <span>Proposal</span><div class="row" id="propRow"></div>
@@ -403,12 +403,16 @@ const S = [
   {l:"2A", n:"linear_real_aug", m:"lin", md:["real","aug"], hd:[], base:"2", sw:"augmented real photos are mixed in instead of DataDream images", what:"As 2, with 32 augmented real photos in every batch instead of DataDream images.", q:"Is mixing in synthetic images better than mixing in augmentation?", g:"aug"},
   {l:"5A", n:"finetune_real_aug", m:"ft", md:["real","aug"], hd:[], base:"5", sw:"augmented real photos are mixed in instead of DataDream images", what:"As 5, with augmented real photos instead of DataDream images.", q:"The 2A question, for full fine-tuning.", g:"aug"},
   {l:"7A", n:"zeroshot__helper_real_aug", m:"zs", md:[], hd:["real","aug"], base:"7", sw:"the helper gets augmented real photos instead of DataDream images", what:"As 7, with augmented real photos in the helper’s batches.", q:"Does synthetic data help the zero-shot helper more than augmentation?", g:"aug"},
+  {l:"2AS", n:"linear_real_aug_synth", m:"lin", md:["real","aug","synth"], hd:[], base:"2A", sw:"DataDream images are mixed in on top of the augmented photos", what:"As 2A, with 32 DataDream images added to every batch as well: 32 real + 32 augmented + 32 synthetic.", q:"Do synthetic images add anything once the real photos are already augmented?", g:"both"},
+  {l:"3AS", n:"linear_real_aug__helper_synth", m:"lin", md:["real","aug"], hd:["synth"], base:"2A", sw:"a helper trained on DataDream images is added", what:"As 2A, then the final layer is frozen and a helper trains on DataDream images.", q:"The 2AS question, with the synthetic images kept in a helper.", g:"both"},
+  {l:"5AS", n:"finetune_real_aug_synth", m:"ft", md:["real","aug","synth"], hd:[], base:"5A", sw:"DataDream images are mixed in on top of the augmented photos", what:"As 5A, the best pipeline in the first runs, with 32 DataDream images added to every batch as well.", q:"The 2AS question, for full fine-tuning.", g:"both"},
   {l:"1K", n:"linear_extrareal", m:"lin", md:["extrareal"], hd:[], base:"1", sw:"more real photos per species instead of 16", what:"As 1, with more real photos per species (e.g. 64). Several amounts give a curve of accuracy against real data.", q:"Is a synthetic image worth as much as a real one?", g:"real"}
 ];
 const GROUPS = [
   ["floor", "The floor and the synthetic set on its own", "How much does any training add, and how much do synthetic images teach without real ones?"],
   ["helper", "A synthetic helper, or just a second model?", "Averaging in any second model with a tuned weight tends to help a little. These helpers see no synthetic images, so 3 and 8 only win if they beat them."],
   ["aug", "Synthetic images, or ordinary augmentation?", "The same number of augmented copies of the real photos, in exactly the same places as the synthetic images."],
+  ["both", "Synthetic images on top of augmentation", "Added after the first runs, where augmentation beat the synthetic images: augmentation is free, so do synthetic images still help once you use it?"],
   ["real", "What is a synthetic image worth?", "More real photos instead of synthetic ones, so gains can be stated as “200 synthetic ≈ X real”."]
 ];
 const byL = Object.fromEntries(S.map(s => [s.l, s]));
@@ -444,11 +448,11 @@ function arrow(d, on, label, lx, ly, anchor) {
 function dataBox(x, y, words, emptyText) {
   let out = `<rect x="${x}" y="${y}" width="210" height="90" fill="none" stroke="${words.length ? "var(--ink)" : "var(--line)"}" stroke-width="2"${words.length ? "" : ' stroke-dasharray="6 5"'}/>`;
   if (!words.length) return out + `<text x="${x + 105}" y="${y + 50}" text-anchor="middle" font-size="13" fill="var(--grey)">${esc(emptyText)}</text>`;
-  const h = 30, gap = 8, top = y + (90 - (words.length * h + (words.length - 1) * gap)) / 2;
+  const h = words.length > 2 ? 24 : 30, gap = words.length > 2 ? 5 : 8, top = y + (90 - (words.length * h + (words.length - 1) * gap)) / 2;
   words.forEach((w, i) => {
     const red = NONREAL.has(w), yy = top + i * (h + gap);
     out += `<rect x="${x + 10}" y="${yy}" width="190" height="${h}" fill="${red ? "var(--red)" : "var(--bg)"}" stroke="${red ? "var(--red)" : "var(--ink)"}" stroke-width="2"/>` +
-      `<text x="${x + 105}" y="${yy + 20}" text-anchor="middle" font-size="13" font-weight="600" fill="${red ? "var(--on-red)" : "var(--ink)"}">${esc(SRC[w])}</text>`;
+      `<text x="${x + 105}" y="${yy + h / 2 + 5}" text-anchor="middle" font-size="13" font-weight="600" fill="${red ? "var(--on-red)" : "var(--ink)"}">${esc(SRC[w])}</text>`;
   });
   return out;
 }

@@ -12,15 +12,19 @@ DataDream (Kim et al., 2024). Main dataset: FungiTastic (Picek et al., 2025).
   - `prepare_splits.py` — builds `data/splits/` and links the real training images into `data/real/seed<N>/`.
   - `datadream_setup.py` — registers our dataset inside the DataDream code and writes its `local.yaml` files.
   - `collect_synthetic.py` — copies generated images to `data/synthetic/` and writes `manifest.csv` and `generation.json`.
-  - `scenarios/` — one script per scenario (the proposal's 8 and 8 controls), named
+  - `scenarios/` — one script per scenario (the proposal's 8 and 11 controls), named
     `<main>_<data>[__helper_<data>]`, e.g. `linear_real__helper_synth`; see "Scenarios" below.
     `run_all.py` runs them and writes `results/summary.csv`; `--scenarios` takes names or labels (`3`, `3C`).
   - `extend_real.py` — copy of the splits with more real training images per class (for 1K and the 1×k curve).
   - `make_augmented.py` — 200 augmented copies per class of the real training images (for 2A, 5A, 7A, 3C, 8C).
   - `common.py` (data, models, training, evaluation) and `runner.py` (scenario flow and options).
   - `flops.py` — counts FLOPs per image for each model part; `runner.py` multiplies by the work each run does.
+  - `domain_gap.py` — proxy A-distance between real and synthetic (or augmented) images, per species,
+    joined with each species' gain from synthetic images.
   - `synthetic_cost.py` — FLOPs of DataDream training and generation (run on the VM), written to `cost.json`
     beside each image set. `costs.py` — `results/costs.csv`: each scenario's own cost plus its data's one-off cost.
+- `next_runs.sh` — runs the follow-up experiments on the VM (learning-rate pilot, final runs with
+  10 fine-tuning seeds, domain gap, loss-weight sweep, synthetic subsets, 1K); see `pipelines/README.md`.
 - `datadream.sh` — install, download, setup, train, generate, collect, cost. train/generate save wall time,
   GPU and peak memory in `outputs/costs/`.
 - `DataDream/` — git submodule of github.com/ExplainableML/DataDream, pinned at `a71515f`.
@@ -90,6 +94,9 @@ the pair comes from that one thing.
 | 5A | `finetune_real_aug` | 5 | augmented real instead of synthetic | The same, for full fine-tuning |
 | 7A | `zeroshot__helper_real_aug` | 7 | augmented real instead of synthetic | Does synthetic help the zero-shot helper more than augmentation? |
 | 1K | `linear_extrareal` | 1, 2, 3 | more real images instead of synthetic | Is a synthetic image worth as much as a real one? |
+| 2AS | `linear_real_aug_synth` | 2A | DataDream images mixed in on top of augmentation | Do synthetic images add anything once the real images are augmented? |
+| 3AS | `linear_real_aug__helper_synth` | 2A, 2AS | 2A plus a helper on DataDream images | The same, with the synthetic images in a helper |
+| 5AS | `finetune_real_aug_synth` | 5A | DataDream images mixed in on top of augmentation | The 2AS question for full fine-tuning (5A was the best pipeline) |
 
 The `*_aug` controls need `data/augmented` and `*_extrareal` needs extended splits; see
 `pipelines/README.md` step 5. `run_all` skips them, with a message, until that data exists.
@@ -215,6 +222,15 @@ inference FLOPs and latency per image, and the one-off FLOPs and GPU time of eac
   (plain SD 2.1: a second ~12-hour generation run; "is DataDream needed?" is left out of
   the paper), 4K (full fine-tuning at several real-data sizes × 3 seeds; 1K gives the
   curve cheaply). 16 scenarios remain; S and 1K are optional analysis runs.
+- **2AS, 3AS and 5AS added on 2026-12-12.** The first full run had augmentation beating the
+  synthetic images in every matched pair, so the practical question became whether synthetic
+  images add anything on top of augmentation. A model can now use "augmented" and
+  "synthetic" sources together; each non-real source adds `--synthetic-batch` images per step.
+- **Follow-up options (2026-12-12):** `--synthetic-loss-weight` (the non-real share of a
+  mixed loss; default: by batch size, i.e. 0.5) to test the domain-adaptation bound's
+  prediction, and `--synthetic-per-class` (first n images per species, nested subsets).
+  Every run now also records calibration (ECE, NLL), per-species accuracy and its test
+  predictions. `domain_gap.py` measures the proxy A-distance per species.
 - **Scenarios 4, 8 and 8C share one fine-tuned main model per seed.** All three fine-tune
   on the same real images with the same seed, so the first to run saves the model in
   `outputs/checkpoints/` and the others load it (file name = fingerprint of code, data, seed
@@ -259,12 +275,12 @@ learning-rate pilots and the first full run of 15 scenarios (2026-12-12). Result
 `results_vm/`, summarised in `pipelines/README.md` ("Results") and the Results tab of
 `documents/pipeline_explainer.html`.
 
-Not done yet (details and priorities in `pipelines/README.md`, "Next experiments"):
-1. Redo the final-layer and helper learning rate: the pilot chose the highest value tried (1e-2).
-2. More seeds (10) for full fine-tuning 4, 5, 8, 5A, 8C; commit the code before the final runs.
-3. Domain-gap measurement (proxy A-distance, per species) and a sweep of the synthetic images'
-   weight in the mixed loss, for the theory section.
-4. Optional: synthetic on top of augmentation, 1K (needs `extend_real.py`), synthetic subsets,
-   per-species accuracy and calibration; also in `documents/experiment_design.md`.
-5. Add generation's GPU time to `data/synthetic/cost.json` (recorded as 0 s).
-6. Look at a grid of generated images next to real ones (`real_vs_synthetic.jpg` on the VM).
+Built and tested on fake data (2026-12-12), not yet run: everything in `next_runs.sh`
+(details in `pipelines/README.md`, "Next experiments").
+
+Not done yet:
+1. Commit, then `STOP_VM=1 bash next_runs.sh` on the VM (~7 h). It refuses to start with
+   uncommitted changes.
+2. Copy its `results/` back, commit `data/synthetic/cost.json` and `data/splits_real*/`, and
+   update the Results tab of `documents/pipeline_explainer.html` from `results/final/`.
+3. Look at a grid of generated images next to real ones (`real_vs_synthetic.jpg` on the VM).
