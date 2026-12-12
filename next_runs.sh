@@ -39,7 +39,6 @@ finish() {
     sudo shutdown -h +2
   fi
 }
-trap finish EXIT
 
 steps=${STEPS:-cost lr final gap weight subsets extrareal}
 seeds=${SEEDS:-0 1 2 3 4}
@@ -52,13 +51,16 @@ gen_dir=outputs/generated/fungi/sd2.1/gs2.0_nis50/shot16_seed0_template1_lr0.000
 fungi=~/datasets/FungiTastic
 meta=$fungi/metadata/FungiTastic-Mini
 
-if [ -n "$(git status --porcelain --untracked-files=no)" ] && [ "${ALLOW_DIRTY:-}" != 1 ]; then
+# DataDream's own files are edited by datadream_setup.py and never committed, so changes inside
+# the submodule don't count (tracking.py records them separately as datadream_modified).
+if [ -n "$(git status --porcelain --untracked-files=no --ignore-submodules=dirty)" ] && [ "${ALLOW_DIRTY:-}" != 1 ]; then
   echo "Uncommitted changes: commit them first so every result points at an exact commit"
   echo "(or run with ALLOW_DIRTY=1)."
   git status --short --untracked-files=no
   exit 1
 fi
 log "code at $(git rev-parse --short HEAD); steps: $steps"
+trap finish EXIT  # from here on, shut down at the end (or on an error) if STOP_VM=1
 
 # ---------------------------------------------------------------- cost
 if want cost; then

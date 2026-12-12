@@ -38,7 +38,11 @@ def provenance(args, synthetic_dir=None, extended_splits=None):
     return {
         "seed": args.seed,
         "git_commit": _git("rev-parse", "HEAD"),
-        "git_uncommitted_changes": bool(_git("status", "--porcelain", "--untracked-files=no")),
+        # Changes inside the DataDream submodule are datadream_setup.py's generated edits, never
+        # committed, so they are recorded on their own and don't count as uncommitted code.
+        "git_uncommitted_changes": bool(_git("status", "--porcelain", "--untracked-files=no",
+                                             "--ignore-submodules=dirty")),
+        "datadream_modified": bool(_git("status", "--porcelain", "--untracked-files=no", cwd=ROOT / "DataDream")),
         "datadream_commit": _git("rev-parse", "HEAD", cwd=ROOT / "DataDream"),
         "splits_md5": splits_md5(args.splits),
         "extended_splits_md5": splits_md5(extended_splits) if extended_splits else None,
