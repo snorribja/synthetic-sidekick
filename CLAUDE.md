@@ -253,18 +253,18 @@ registration, collecting synthetic images, step-based training with real + synth
 batches, the pilot, seeds with mean ± std, result tracking, and FLOP and time accounting
 (`synthetic_cost.py` tested on a tiny random Stable Diffusion; run it for real on the VM).
 
-Not done yet:
-1. Download FungiTastic-Mini on the GPU VM (steps in `rundatasets_README.md`). The metadata
-   columns were checked on 2026-12-11 and match the code; the image folder layout was not
-   (`--image-root` takes several folders in case each split has its own).
-2. First real DataDream run: package versions are pinned in `datadream.sh install`. Training
-   finished on 2026-12-11 (12,000 steps, 3 h 47 min on the L4); generation of 6,000 images was
-   running overnight (~8 images/min, ~12 h). Then `collect` and `cost`.
-3. Look at a grid of generated images next to real ones before running the scenarios.
-4. Pilot (`run_all --pilot`, plus a few learning rates) to fix the step counts, then the full runs.
-5. Controls 0, S and 1K are built (tested on fake data); 1K needs `extend_real.py`.
-6. Augmentation controls 2A, 5A, 7A, 3C, 8C are built (tested on fake data); they need
-   `python -m pipelines.make_augmented` on the VM.
-7. Still planned in `documents/experiment_design.md`: synthetic subsets, calibration,
-   per-species accuracy, unknown-species detection, forgetting (problem statement and
-   rationale are there too).
+Done on the VM: FungiTastic-Mini download, DataDream training (2026-12-11, 12,000 steps,
+3 h 47 min on the L4), generation of 6,000 images, `collect`, `cost`, `make_augmented`, the
+learning-rate pilots and the first full run of 15 scenarios (2026-12-12). Results are in
+`results_vm/`, summarised in `pipelines/README.md` ("Results") and the Results tab of
+`documents/pipeline_explainer.html`.
+
+Not done yet (details and priorities in `pipelines/README.md`, "Next experiments"):
+1. Redo the final-layer and helper learning rate: the pilot chose the highest value tried (1e-2).
+2. More seeds (10) for full fine-tuning 4, 5, 8, 5A, 8C; commit the code before the final runs.
+3. Domain-gap measurement (proxy A-distance, per species) and a sweep of the synthetic images'
+   weight in the mixed loss, for the theory section.
+4. Optional: synthetic on top of augmentation, 1K (needs `extend_real.py`), synthetic subsets,
+   per-species accuracy and calibration; also in `documents/experiment_design.md`.
+5. Add generation's GPU time to `data/synthetic/cost.json` (recorded as 0 s).
+6. Look at a grid of generated images next to real ones (`real_vs_synthetic.jpg` on the VM).

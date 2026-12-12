@@ -217,3 +217,87 @@ Run all commands from the repository root.
 
 All the shared code is in `common.py`, `runner.py` defines the scenario flow, and
 `tracking.py` records what each result was made from.
+
+## Results
+
+The first full run finished on 2026-12-12 on the GPU VM. It covers 15 scenarios (1K not run
+yet), 5 seeds each and 3 for full fine-tuning. The settings came from the learning-rate pilot
+in `after_generation.sh`: final layer lr 1e-2 for 1,800 steps, helper lr 1e-2 for 1,050
+steps, full fine-tuning lr 2e-5 for 850 steps.
+
+- **`results_vm/`**: the VM's `results/` folder, copied and committed (the VM's `results/` is
+  git-ignored). It holds one JSON per run, `summary.csv`, `summary_mean_std.csv`, `costs.csv`
+  and the three learning-rate pilots in `pilot_lr_{low,mid,high}/pilot/`. See
+  `results_vm/README.md`.
+- **`documents/pipeline_explainer.html`, Results tab**: a summary of the findings, a chart of
+  test accuracy, comparisons between scenarios seed by seed, cost tables, the pilot and the
+  caveats. Open the file in a browser and choose **Results**, or add `#results` to its URL.
+
+Main findings (test accuracy, mean over seeds):
+
+| | Final layer | Full fine-tuning | Zero-shot + helper |
+|---|---|---|---|
+| Real only | 1: 49.3 | 4: 51.6 | 6: 50.4 |
+| + synthetic, mixed | 2: 49.9 | 5: 53.1 | 7: 50.5 |
+| + synthetic, helper | 3: 50.1 | 8: 52.7 | — |
+| + augmented, mixed | 2A: 51.6 | 5A: **59.3** | 7A: 51.9 |
+| + augmented, helper | 3C: 53.0 | 8C: 54.3 | — |
+
+Zero-shot CLIP (0) gets 17.5; the final layer trained on synthetic images only (S) gets 36.1.
+
+- DataDream images add a little: +0.6 (2 vs 1, all 5 seeds) to +1.1 (8 vs 4, all 3 seeds).
+- Mixing and a helper tie on accuracy (3 − 2 = +0.2 ± 0.6; 8 − 5 = −0.5 ± 3.1). For full
+  fine-tuning, the helper is about 1.8× cheaper (3.5 vs 6.2 PFLOPs, 262 vs 393 s, 4.0 vs 6.4 GB).
+- Augmented real images beat DataDream images in all 5 matched pairs (+1.5 to +6.1 points).
+  They also cost no GPU compute, while the synthetic set cost about 1,619 PFLOPs once.
+- Helpers trained on synthetic images get about half the weight that helpers trained on
+  augmented images get (0.17–0.27 vs 0.41–0.50).
+
+Caveats: the final-layer learning rate was the highest value tried, so those scenarios may be
+under-trained. With 3 seeds, the fine-tuning comparisons 5 vs 4 and 8 vs 5 are within the seed
+noise. The runs record uncommitted changes on top of commit `5bba28d`. `costs.csv` records
+generation's GPU time as 0 s.
+
+## Next experiments
+
+In order of priority. The times are measured: a final-layer or helper run takes 8–47 s, and a
+full fine-tuning run takes 4–7 min.
+
+Needed before writing up results:
+
+1. **Redo the final-layer learning rate.** Accuracy was still rising at the top of the grid
+   (16.6 → 30.2 → 43.4% validation for lr 1e-4 → 1e-2). Pilot 3e-2, 1e-1 and 3e-1 for the final
+   layer and the helper. If a higher rate wins, rerun 0, 1, 2, 2A, 3, 3C, S, 6, 7 and 7A with
+   5 seeds each. Under an hour in total.
+2. **More seeds for full fine-tuning.** Go from 3 to 10 seeds for 4, 5, 8, 5A and 8C: about
+   18 min per seed, about 2 h in total. The per-seed difference for 8 − 5 has a standard
+   deviation of 3.1 points, so 3 seeds can't settle mixing vs helper for fine-tuning.
+3. **Commit the code before those runs**, so the final results point at an exact commit.
+
+Needed for the theory section:
+
+4. **Measure the domain gap between synthetic and real images.** Train a classifier to tell real
+   from synthetic CLIP features, overall and per species. Its error gives the proxy
+   A-distance d̂_A = 2(1 − 2·error). Check whether species with a larger gap gain less from
+   synthetic images. Reuses cached features; needs a short new script.
+5. **Vary the synthetic images' weight in the mixed loss.** Mixing now fixes it at ½. Rerun
+   scenario 2 with 0.1, 0.25 and 0.5 to test whether a smaller weight helps when the gap is
+   large. Needs a small new option in `runner.py`.
+
+If time allows:
+
+6. **Synthetic images on top of augmentation**, e.g. `linear_real_aug_synth`,
+   `finetune_real_aug_synth`, or a synthetic helper beside 2A or 5A. Augmentation is free and
+   works better, so this asks whether synthetic images add anything once you already augment.
+7. **1K**, more real images (`extend_real.py --shots 32/64/…`, then `linear_extrareal`):
+   how many real images is a synthetic image worth?
+8. **Fewer synthetic images per species** (50 and 100), as planned in
+   `documents/experiment_design.md`: does the gain grow with more images, or level off?
+9. **Per-species accuracy and calibration**, to see which species synthetic images help or
+   hurt; pairs with 4.
+
+Not planned: plain Stable Diffusion (2B, 3B), which needs a second ~12 h generation run, and
+4K, which 1K covers.
+
+Bookkeeping: write generation's GPU time into `data/synthetic/cost.json` (from the logs:
+DataDream training took 3 h 47 min, generation about 12 h). Then run `python -m pipelines.costs`.

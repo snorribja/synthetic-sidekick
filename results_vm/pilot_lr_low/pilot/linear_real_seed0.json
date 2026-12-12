@@ -1,0 +1,237 @@
+{
+  "name": "linear_real",
+  "label": "1",
+  "description": "Frozen backbone, final layer trained on real data",
+  "main": "linear",
+  "main_data": [
+    "real"
+  ],
+  "helper_data": [],
+  "synthetic_set": "datadream",
+  "real_set": "base",
+  "controls": [],
+  "seed": 0,
+  "git_commit": "5bba28d5b4183ff8c13dade97ee8f06a07dd222f",
+  "git_uncommitted_changes": true,
+  "datadream_commit": "a71515f159a49347977228d49339582eefa53498",
+  "splits_md5": "bc193a2e7e04ebe4898b0ea95f6e9984",
+  "extended_splits_md5": null,
+  "synthetic_dir": null,
+  "synthetic_md5": null,
+  "settings": {
+    "splits": "data/splits",
+    "synthetic_dir": "data/synthetic",
+    "augmented_dir": "data/augmented",
+    "extended_splits": "data/splits_real64",
+    "out_dir": "results/pilot_lr_low/pilot",
+    "checkpoint_dir": "outputs/checkpoints/pilot",
+    "reuse_finetuned": true,
+    "device": "cuda",
+    "seed": 0,
+    "num_workers": 4,
+    "eval_batch_size": 64,
+    "real_batch": 32,
+    "synthetic_batch": 32,
+    "eval_every": 50,
+    "weight_decay": 0.0001,
+    "linear_steps": 2000,
+    "linear_lr": 0.0001,
+    "helper_steps": 2000,
+    "helper_lr": 0.0001,
+    "ft_steps": 1000,
+    "ft_lr": 5e-06,
+    "ft_weight_decay": 0.1
+  },
+  "n_classes": 30,
+  "n_real_train": 480,
+  "main_reused_from": null,
+  "main_best_step": 1200,
+  "val_curve_main": [
+    [
+      0,
+      0.13500000536441803
+    ],
+    [
+      50,
+      0.13333334028720856
+    ],
+    [
+      100,
+      0.13500000536441803
+    ],
+    [
+      150,
+      0.13500000536441803
+    ],
+    [
+      200,
+      0.1366666704416275
+    ],
+    [
+      250,
+      0.1366666704416275
+    ],
+    [
+      300,
+      0.13333334028720856
+    ],
+    [
+      350,
+      0.13833333551883698
+    ],
+    [
+      400,
+      0.14000000059604645
+    ],
+    [
+      450,
+      0.13833333551883698
+    ],
+    [
+      500,
+      0.14000000059604645
+    ],
+    [
+      550,
+      0.14500001072883606
+    ],
+    [
+      600,
+      0.14666667580604553
+    ],
+    [
+      650,
+      0.148333340883255
+    ],
+    [
+      700,
+      0.148333340883255
+    ],
+    [
+      750,
+      0.15000000596046448
+    ],
+    [
+      800,
+      0.14666667580604553
+    ],
+    [
+      850,
+      0.15000000596046448
+    ],
+    [
+      900,
+      0.15333333611488342
+    ],
+    [
+      950,
+      0.1550000011920929
+    ],
+    [
+      1000,
+      0.1550000011920929
+    ],
+    [
+      1050,
+      0.15666666626930237
+    ],
+    [
+      1100,
+      0.16166667640209198
+    ],
+    [
+      1150,
+      0.16166667640209198
+    ],
+    [
+      1200,
+      0.1666666716337204
+    ],
+    [
+      1250,
+      0.16500000655651093
+    ],
+    [
+      1300,
+      0.1666666716337204
+    ],
+    [
+      1350,
+      0.1666666716337204
+    ],
+    [
+      1400,
+      0.1666666716337204
+    ],
+    [
+      1450,
+      0.1666666716337204
+    ],
+    [
+      1500,
+      0.1666666716337204
+    ],
+    [
+      1550,
+      0.1666666716337204
+    ],
+    [
+      1600,
+      0.1666666716337204
+    ],
+    [
+      1650,
+      0.1666666716337204
+    ],
+    [
+      1700,
+      0.1666666716337204
+    ],
+    [
+      1750,
+      0.1666666716337204
+    ],
+    [
+      1800,
+      0.1666666716337204
+    ],
+    [
+      1850,
+      0.1666666716337204
+    ],
+    [
+      1900,
+      0.1666666716337204
+    ],
+    [
+      1950,
+      0.1666666716337204
+    ],
+    [
+      2000,
+      0.1666666716337204
+    ]
+  ],
+  "main_val_accuracy": 0.1666666716337204,
+  "helper_weight": 0.0,
+  "train_seconds": 7.785784941050224,
+  "train_peak_gpu_mb": 664.01806640625,
+  "main_training_seconds": 2.2695632969844155,
+  "feature_extraction_seconds": 5.514591777988244,
+  "helper_training_seconds": 0.0,
+  "test_accuracy": 0.21761133603238866,
+  "test_macro_f1": 0.14783500010933795,
+  "inference_ms_per_image": 1.6157119799554274,
+  "inference_peak_gpu_mb": 664.46484375,
+  "flops_main_training": 3932160000,
+  "flops_feature_extraction": 37937059430400,
+  "flops_helper_training": 0,
+  "flops_validation": 774144000,
+  "flops_zeroshot_head": 178786222080,
+  "flops_train_total": 38120551956480,
+  "flops_inference_per_image": 35126937600,
+  "flops_test_total": 173527071744000,
+  "flops_per_image_encoder": 35126906880,
+  "flops_per_image_head": 30720,
+  "flops_per_image_head_train": 61440
+}

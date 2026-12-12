@@ -1,0 +1,26 @@
+{
+  "linear": {
+    "flag": "--linear-steps",
+    "suggested_steps": 1400,
+    "slowest_scenario": "linear_real_aug",
+    "plateau_step": 1150,
+    "pilot_budget": 2000,
+    "still_improving": false
+  },
+  "helper": {
+    "flag": "--helper-steps",
+    "suggested_steps": 1450,
+    "slowest_scenario": "linear_real__helper_synth",
+    "plateau_step": 1200,
+    "pilot_budget": 2000,
+    "still_improving": false
+  },
+  "finetune": {
+    "flag": "--ft-steps",
+    "suggested_steps": 750,
+    "slowest_scenario": "finetune_real_synth",
+    "plateau_step": 600,
+    "pilot_budget": 1000,
+    "still_improving": false
+  }
+}

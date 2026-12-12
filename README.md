@@ -1,4 +1,12 @@
-# Dataset layout
+# Synthetic Sidekick
+
+Experiment code is in `pipelines/`; `pipelines/README.md` lists the steps, the scenarios, the
+results of the first full run and the next experiments. The run outputs are in `results_vm/`,
+and `documents/pipeline_explainer.html` explains each scenario (Results tab: the findings).
+
+The rest of this file describes the earlier loader in `dataloader.py`, which the pipelines don't use.
+
+## Dataset layout (earlier loader)
 
 Give each dataset its own folder. Under real/, group the original images by class. The folder name is the class label.
 

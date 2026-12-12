@@ -1,0 +1,167 @@
+{
+  "name": "zeroshot__helper_real_synth",
+  "label": "7",
+  "description": "Zero-shot classification with a helper trained on real and synthetic data",
+  "main": "zeroshot",
+  "main_data": [],
+  "helper_data": [
+    "real",
+    "synthetic"
+  ],
+  "synthetic_set": "datadream",
+  "real_set": "base",
+  "controls": [],
+  "seed": 3,
+  "git_commit": "5bba28d5b4183ff8c13dade97ee8f06a07dd222f",
+  "git_uncommitted_changes": true,
+  "datadream_commit": "a71515f159a49347977228d49339582eefa53498",
+  "splits_md5": "bc193a2e7e04ebe4898b0ea95f6e9984",
+  "extended_splits_md5": null,
+  "synthetic_dir": "data/synthetic",
+  "synthetic_md5": "7984a8f881694d475b727bf21bb00794",
+  "settings": {
+    "splits": "data/splits",
+    "synthetic_dir": "data/synthetic",
+    "augmented_dir": "data/augmented",
+    "extended_splits": "data/splits_real64",
+    "out_dir": "results",
+    "checkpoint_dir": "outputs/checkpoints",
+    "reuse_finetuned": true,
+    "device": "cuda",
+    "seed": 3,
+    "num_workers": 4,
+    "eval_batch_size": 64,
+    "real_batch": 32,
+    "synthetic_batch": 32,
+    "eval_every": 50,
+    "weight_decay": 0.0001,
+    "linear_steps": 1800,
+    "linear_lr": 0.01,
+    "helper_steps": 1050,
+    "helper_lr": 0.01,
+    "ft_steps": 850,
+    "ft_lr": 2e-05,
+    "ft_weight_decay": 0.1
+  },
+  "n_classes": 30,
+  "n_real_train": 480,
+  "n_synthetic_train": 6000,
+  "main_reused_from": null,
+  "main_val_accuracy": 0.13500000536441803,
+  "combined_val_accuracy": 0.4866666793823242,
+  "helper_val_accuracy": 0.4766666889190674,
+  "helper_best_step": 950,
+  "val_curve_helper": [
+    [
+      0,
+      0.03166666626930237
+    ],
+    [
+      50,
+      0.2566666603088379
+    ],
+    [
+      100,
+      0.3683333396911621
+    ],
+    [
+      150,
+      0.4116666913032532
+    ],
+    [
+      200,
+      0.40833333134651184
+    ],
+    [
+      250,
+      0.4416666626930237
+    ],
+    [
+      300,
+      0.45500001311302185
+    ],
+    [
+      350,
+      0.45500001311302185
+    ],
+    [
+      400,
+      0.45500001311302185
+    ],
+    [
+      450,
+      0.4583333432674408
+    ],
+    [
+      500,
+      0.45000001788139343
+    ],
+    [
+      550,
+      0.47333335876464844
+    ],
+    [
+      600,
+      0.46666666865348816
+    ],
+    [
+      650,
+      0.46166667342185974
+    ],
+    [
+      700,
+      0.46666666865348816
+    ],
+    [
+      750,
+      0.46166667342185974
+    ],
+    [
+      800,
+      0.46000000834465027
+    ],
+    [
+      850,
+      0.46166667342185974
+    ],
+    [
+      900,
+      0.46166667342185974
+    ],
+    [
+      950,
+      0.4766666889190674
+    ],
+    [
+      1000,
+      0.47333335876464844
+    ],
+    [
+      1050,
+      0.4750000238418579
+    ]
+  ],
+  "helper_weight": 0.30000001192092896,
+  "train_seconds": 44.069565821031574,
+  "train_peak_gpu_mb": 677.0537109375,
+  "main_training_seconds": 0.0,
+  "feature_extraction_seconds": 42.479273597942665,
+  "helper_training_seconds": 1.5865310730296187,
+  "test_accuracy": 0.5131578947368421,
+  "test_macro_f1": 0.4626893814163491,
+  "inference_ms_per_image": 1.6478640055387594,
+  "inference_peak_gpu_mb": 677.326171875,
+  "flops_main_training": 0,
+  "flops_feature_extraction": 248698500710400,
+  "flops_helper_training": 38328729600,
+  "flops_validation": 3866419200,
+  "flops_zeroshot_head": 178786222080,
+  "flops_train_total": 248919482081280,
+  "flops_inference_per_image": 35127215104,
+  "flops_test_total": 173528442613760,
+  "flops_per_image_encoder": 35126906880,
+  "flops_per_image_head": 30720,
+  "flops_per_image_head_train": 61440,
+  "flops_per_image_helper": 277504,
+  "flops_per_image_helper_train": 570368
+}

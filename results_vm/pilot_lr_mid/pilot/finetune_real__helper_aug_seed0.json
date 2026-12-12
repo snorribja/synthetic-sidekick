@@ -1,0 +1,335 @@
+{
+  "name": "finetune_real__helper_aug",
+  "label": "8C",
+  "description": "Control 8C: as finetune_real__helper_synth, with the helper trained on augmented real images",
+  "main": "finetune",
+  "main_data": [
+    "real"
+  ],
+  "helper_data": [
+    "synthetic"
+  ],
+  "synthetic_set": "augmented",
+  "real_set": "base",
+  "controls": [
+    "finetune_real__helper_synth"
+  ],
+  "seed": 0,
+  "git_commit": "5bba28d5b4183ff8c13dade97ee8f06a07dd222f",
+  "git_uncommitted_changes": true,
+  "datadream_commit": "a71515f159a49347977228d49339582eefa53498",
+  "splits_md5": "bc193a2e7e04ebe4898b0ea95f6e9984",
+  "extended_splits_md5": null,
+  "synthetic_dir": "data/augmented",
+  "synthetic_md5": "3c7ea536e8e16e11287761577265d4e9",
+  "settings": {
+    "splits": "data/splits",
+    "synthetic_dir": "data/synthetic",
+    "augmented_dir": "data/augmented",
+    "extended_splits": "data/splits_real64",
+    "out_dir": "results/pilot_lr_mid/pilot",
+    "checkpoint_dir": "outputs/checkpoints/pilot",
+    "reuse_finetuned": true,
+    "device": "cuda",
+    "seed": 0,
+    "num_workers": 4,
+    "eval_batch_size": 64,
+    "real_batch": 32,
+    "synthetic_batch": 32,
+    "eval_every": 50,
+    "weight_decay": 0.0001,
+    "linear_steps": 2000,
+    "linear_lr": 0.001,
+    "helper_steps": 2000,
+    "helper_lr": 0.001,
+    "ft_steps": 1000,
+    "ft_lr": 1e-05,
+    "ft_weight_decay": 0.1
+  },
+  "n_classes": 30,
+  "n_real_train": 480,
+  "n_synthetic_train": 6000,
+  "main_checkpoint": "outputs/checkpoints/pilot/finetune_real_seed0_8e9040ced11c.pt",
+  "main_best_step": 750,
+  "val_curve_main": [
+    [
+      0,
+      0.12666666666666668
+    ],
+    [
+      50,
+      0.3983333333333333
+    ],
+    [
+      100,
+      0.47
+    ],
+    [
+      150,
+      0.49833333333333335
+    ],
+    [
+      200,
+      0.49333333333333335
+    ],
+    [
+      250,
+      0.49333333333333335
+    ],
+    [
+      300,
+      0.5
+    ],
+    [
+      350,
+      0.5016666666666667
+    ],
+    [
+      400,
+      0.49833333333333335
+    ],
+    [
+      450,
+      0.5066666666666667
+    ],
+    [
+      500,
+      0.5016666666666667
+    ],
+    [
+      550,
+      0.505
+    ],
+    [
+      600,
+      0.505
+    ],
+    [
+      650,
+      0.505
+    ],
+    [
+      700,
+      0.5016666666666667
+    ],
+    [
+      750,
+      0.5083333333333333
+    ],
+    [
+      800,
+      0.5066666666666667
+    ],
+    [
+      850,
+      0.5
+    ],
+    [
+      900,
+      0.5033333333333333
+    ],
+    [
+      950,
+      0.5016666666666667
+    ],
+    [
+      1000,
+      0.5033333333333333
+    ]
+  ],
+  "main_reused_from": "finetune_real",
+  "main_val_accuracy": 0.5016666650772095,
+  "combined_val_accuracy": 0.5366666913032532,
+  "helper_val_accuracy": 0.5283333659172058,
+  "helper_best_step": 1700,
+  "val_curve_helper": [
+    [
+      0,
+      0.046666666865348816
+    ],
+    [
+      50,
+      0.36000001430511475
+    ],
+    [
+      100,
+      0.4633333384990692
+    ],
+    [
+      150,
+      0.49000000953674316
+    ],
+    [
+      200,
+      0.49666666984558105
+    ],
+    [
+      250,
+      0.49666666984558105
+    ],
+    [
+      300,
+      0.5016666650772095
+    ],
+    [
+      350,
+      0.5016666650772095
+    ],
+    [
+      400,
+      0.5066666603088379
+    ],
+    [
+      450,
+      0.503333330154419
+    ],
+    [
+      500,
+      0.503333330154419
+    ],
+    [
+      550,
+      0.5016666650772095
+    ],
+    [
+      600,
+      0.5049999952316284
+    ],
+    [
+      650,
+      0.5116666555404663
+    ],
+    [
+      700,
+      0.5016666650772095
+    ],
+    [
+      750,
+      0.5149999856948853
+    ],
+    [
+      800,
+      0.5149999856948853
+    ],
+    [
+      850,
+      0.5166666507720947
+    ],
+    [
+      900,
+      0.5200000405311584
+    ],
+    [
+      950,
+      0.518333375453949
+    ],
+    [
+      1000,
+      0.5166666507720947
+    ],
+    [
+      1050,
+      0.5266667008399963
+    ],
+    [
+      1100,
+      0.5166666507720947
+    ],
+    [
+      1150,
+      0.5233333706855774
+    ],
+    [
+      1200,
+      0.518333375453949
+    ],
+    [
+      1250,
+      0.5266667008399963
+    ],
+    [
+      1300,
+      0.5200000405311584
+    ],
+    [
+      1350,
+      0.518333375453949
+    ],
+    [
+      1400,
+      0.5200000405311584
+    ],
+    [
+      1450,
+      0.5233333706855774
+    ],
+    [
+      1500,
+      0.5233333706855774
+    ],
+    [
+      1550,
+      0.5266667008399963
+    ],
+    [
+      1600,
+      0.5233333706855774
+    ],
+    [
+      1650,
+      0.5266667008399963
+    ],
+    [
+      1700,
+      0.5283333659172058
+    ],
+    [
+      1750,
+      0.5266667008399963
+    ],
+    [
+      1800,
+      0.5283333659172058
+    ],
+    [
+      1850,
+      0.5283333659172058
+    ],
+    [
+      1900,
+      0.5283333659172058
+    ],
+    [
+      1950,
+      0.5283333659172058
+    ],
+    [
+      2000,
+      0.5283333659172058
+    ]
+  ],
+  "helper_weight": 0.6000000238418579,
+  "train_seconds": 279.66101898503257,
+  "train_peak_gpu_mb": 4046.86376953125,
+  "main_training_seconds": 261.28546441800427,
+  "feature_extraction_seconds": 15.594750436022878,
+  "helper_training_seconds": 2.775167342973873,
+  "test_accuracy": 0.5548582995951417,
+  "test_macro_f1": 0.5102280424713485,
+  "inference_ms_per_image": 1.6454298668522163,
+  "inference_peak_gpu_mb": 1005.86767578125,
+  "flops_main_training": 3387677736960000,
+  "flops_feature_extraction": 231837585408000,
+  "flops_helper_training": 36503552000,
+  "flops_validation": 442606443724800,
+  "flops_zeroshot_head": 178786222080,
+  "flops_train_total": 4062337055866880,
+  "flops_inference_per_image": 35127215104,
+  "flops_test_total": 173528442613760,
+  "flops_per_image_encoder": 35126906880,
+  "flops_per_image_head": 30720,
+  "flops_per_image_head_train": 61440,
+  "flops_per_image_finetune_train": 105864929280,
+  "flops_per_image_helper": 277504,
+  "flops_per_image_helper_train": 570368
+}

@@ -1,0 +1,163 @@
+{
+  "name": "finetune_real_aug",
+  "label": "5A",
+  "description": "Control 5A: as finetune_real_synth, with augmented real images in place of synthetic",
+  "main": "finetune",
+  "main_data": [
+    "real",
+    "synthetic"
+  ],
+  "helper_data": [],
+  "synthetic_set": "augmented",
+  "real_set": "base",
+  "controls": [
+    "finetune_real_synth"
+  ],
+  "seed": 0,
+  "git_commit": "5bba28d5b4183ff8c13dade97ee8f06a07dd222f",
+  "git_uncommitted_changes": true,
+  "datadream_commit": "a71515f159a49347977228d49339582eefa53498",
+  "splits_md5": "bc193a2e7e04ebe4898b0ea95f6e9984",
+  "extended_splits_md5": null,
+  "synthetic_dir": "data/augmented",
+  "synthetic_md5": "3c7ea536e8e16e11287761577265d4e9",
+  "settings": {
+    "splits": "data/splits",
+    "synthetic_dir": "data/synthetic",
+    "augmented_dir": "data/augmented",
+    "extended_splits": "data/splits_real64",
+    "out_dir": "results/pilot_lr_high/pilot",
+    "checkpoint_dir": "outputs/checkpoints/pilot",
+    "reuse_finetuned": true,
+    "device": "cuda",
+    "seed": 0,
+    "num_workers": 4,
+    "eval_batch_size": 64,
+    "real_batch": 32,
+    "synthetic_batch": 32,
+    "eval_every": 50,
+    "weight_decay": 0.0001,
+    "linear_steps": 2000,
+    "linear_lr": 0.01,
+    "helper_steps": 2000,
+    "helper_lr": 0.01,
+    "ft_steps": 1000,
+    "ft_lr": 2e-05,
+    "ft_weight_decay": 0.1
+  },
+  "n_classes": 30,
+  "n_real_train": 480,
+  "n_synthetic_train": 6000,
+  "main_checkpoint": "outputs/checkpoints/pilot/finetune_real_synthetic_seed0_d51276008d52.pt",
+  "main_best_step": 600,
+  "val_curve_main": [
+    [
+      0,
+      0.12666666666666668
+    ],
+    [
+      50,
+      0.45
+    ],
+    [
+      100,
+      0.51
+    ],
+    [
+      150,
+      0.49833333333333335
+    ],
+    [
+      200,
+      0.56
+    ],
+    [
+      250,
+      0.5383333333333333
+    ],
+    [
+      300,
+      0.5616666666666666
+    ],
+    [
+      350,
+      0.5766666666666667
+    ],
+    [
+      400,
+      0.5733333333333334
+    ],
+    [
+      450,
+      0.5783333333333334
+    ],
+    [
+      500,
+      0.5766666666666667
+    ],
+    [
+      550,
+      0.5716666666666667
+    ],
+    [
+      600,
+      0.6
+    ],
+    [
+      650,
+      0.5833333333333334
+    ],
+    [
+      700,
+      0.5833333333333334
+    ],
+    [
+      750,
+      0.595
+    ],
+    [
+      800,
+      0.5983333333333334
+    ],
+    [
+      850,
+      0.5966666666666667
+    ],
+    [
+      900,
+      0.5983333333333334
+    ],
+    [
+      950,
+      0.5983333333333334
+    ],
+    [
+      1000,
+      0.6
+    ]
+  ],
+  "main_reused_from": null,
+  "main_val_accuracy": 0.5950000286102295,
+  "helper_weight": 0.0,
+  "train_seconds": 451.5308152840007,
+  "train_peak_gpu_mb": 6587.28857421875,
+  "main_training_seconds": 447.84070137300296,
+  "feature_extraction_seconds": 3.2439439599984325,
+  "helper_training_seconds": 0.0,
+  "test_accuracy": 0.5866396761133603,
+  "test_macro_f1": 0.5409175115479365,
+  "inference_ms_per_image": 1.627073829924322,
+  "inference_peak_gpu_mb": 997.072265625,
+  "flops_main_training": 6775355473920000,
+  "flops_feature_extraction": 21076144128000,
+  "flops_helper_training": 0,
+  "flops_validation": 442599432192000,
+  "flops_zeroshot_head": 178786222080,
+  "flops_train_total": 7239209836462080,
+  "flops_inference_per_image": 35126937600,
+  "flops_test_total": 173527071744000,
+  "flops_per_image_encoder": 35126906880,
+  "flops_per_image_head": 30720,
+  "flops_per_image_head_train": 61440,
+  "flops_per_image_finetune_train": 105864929280
+}
