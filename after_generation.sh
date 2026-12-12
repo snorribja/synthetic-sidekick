@@ -17,8 +17,9 @@
 #   Then it stops: look at the image grid and the pilot results before the full runs.
 #
 # Options, as environment variables:
-#   FULL_RUNS=1  after the pilots, start the full runs with the mid learning rates and the step
-#                counts the mid pilot suggests (skips the look at the images and pilot curves)
+#   FULL_RUNS=1  after the pilots, start the full runs: per model type, the learning rate with the
+#                best pilot validation accuracy and the step count that pilot suggests (skips the
+#                look at the images and pilot curves; check real_vs_synthetic.jpg afterwards)
 #   STOP_VM=1    shut the VM down when everything has finished (stops billing for the GPU;
 #                start it again with gcloud compute instances start)
 #   COLLECT_WAIT [30] minutes to wait for collect after generate.py exits
@@ -110,16 +111,37 @@ if [ "${FULL_RUNS:-}" != 1 ]; then
   exit 0
 fi
 
-# Optional: full runs with the mid setting and its suggested step counts.
-read -r linear_steps helper_steps ft_steps < <(python - <<'EOF'
+# Optional: full runs. For each model type (final layer, helper, fine-tuning), take the learning
+# rate whose pilot gave the best mean validation accuracy over that type's scenarios, and the step
+# count that pilot suggests. One learning rate per model type, chosen on validation only.
+read -r linear_lr linear_steps helper_lr helper_steps ft_lr ft_steps < <(python - <<'EOF'
 import json
-s = json.load(open("results/pilot_lr_mid/pilot/pilot_suggestion.json"))
-get = lambda k, d: s.get(k, {}).get("suggested_steps", d)
-print(get("linear", 2000), get("helper", 2000), get("finetune", 1000))
+import sys
+import pandas as pd
+lrs = {"low": {"linear": 1e-4, "helper": 1e-4, "finetune": 5e-6},
+       "mid": {"linear": 1e-3, "helper": 1e-3, "finetune": 1e-5},
+       "high": {"linear": 1e-2, "helper": 1e-2, "finetune": 2e-5}}
+default_steps = {"linear": 2000, "helper": 2000, "finetune": 1000}
+out = []
+for stage in ("linear", "helper", "finetune"):
+    score = {}
+    for name in lrs:
+        curves = pd.read_csv(f"results/pilot_lr_{name}/pilot/pilot_curves.csv")
+        curves = curves[curves["model"] == stage]
+        if len(curves):
+            score[name] = curves.groupby("scenario")["val_accuracy"].max().mean()
+    best = max(score, key=score.get) if score else "mid"
+    suggestion = json.load(open(f"results/pilot_lr_{best}/pilot/pilot_suggestion.json"))
+    steps = suggestion.get(stage, {}).get("suggested_steps", default_steps[stage])
+    out += [lrs[best][stage], steps]
+    print(f"{stage}: {best} learning rate {lrs[best][stage]} (mean best val accuracy "
+          + ", ".join(f"{k} {v:.4f}" for k, v in score.items()) + f"), {steps} steps", file=sys.stderr)
+print(*out)
 EOF
 )
-log "full runs: --linear-steps $linear_steps --helper-steps $helper_steps --ft-steps $ft_steps (mid learning rates)"
+log "full runs: final layer lr $linear_lr, $linear_steps steps; helper lr $helper_lr, $helper_steps steps;" \
+    "fine-tuning lr $ft_lr, $ft_steps steps"
 python -m pipelines.run_all --linear-steps "$linear_steps" --helper-steps "$helper_steps" --ft-steps "$ft_steps" \
-  --linear-lr 1e-3 --helper-lr 1e-3 --ft-lr 1e-5
+  --linear-lr "$linear_lr" --helper-lr "$helper_lr" --ft-lr "$ft_lr"
 log "full runs done: results/summary_mean_std.csv and results/costs.csv"
 finish
