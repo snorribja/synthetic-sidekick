@@ -34,13 +34,15 @@ def synthetic_md5(synthetic_dir):
     return _md5(f"{p.relative_to(synthetic_dir)}:{p.stat().st_size}\n".encode() for p in files)
 
 
-def provenance(args, uses_synthetic):
+def provenance(args, synthetic_dir=None, extended_splits=None):
     return {
         "seed": args.seed,
         "git_commit": _git("rev-parse", "HEAD"),
         "git_uncommitted_changes": bool(_git("status", "--porcelain", "--untracked-files=no")),
         "datadream_commit": _git("rev-parse", "HEAD", cwd=ROOT / "DataDream"),
         "splits_md5": splits_md5(args.splits),
-        "synthetic_md5": synthetic_md5(args.synthetic_dir) if uses_synthetic else None,
+        "extended_splits_md5": splits_md5(extended_splits) if extended_splits else None,
+        "synthetic_dir": str(synthetic_dir) if synthetic_dir else None,
+        "synthetic_md5": synthetic_md5(synthetic_dir) if synthetic_dir else None,
         "settings": {key: str(value) if isinstance(value, Path) else value for key, value in vars(args).items()},
     }

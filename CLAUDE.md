@@ -13,12 +13,16 @@ DataDream (Kim et al., 2024). Main dataset: FungiTastic (Picek et al., 2025).
   - `datadream_setup.py` — registers our dataset inside the DataDream code and writes its `local.yaml` files.
   - `collect_synthetic.py` — copies generated images to `data/synthetic/` and writes `manifest.csv` and `generation.json`.
   - `scenario1_*.py` … `scenario8_*.py` — one script per scenario; `run_all.py` runs them and writes `results/summary.csv`.
+  - Controls: `scenario0_*`, `scenario3r_*`, `scenario8r_*`, `scenarios_*` (S), `scenario2b_*`, `scenario3b_*`,
+    `scenario1k_*`, `scenario4k_*`. `run_all --scenarios` takes these IDs (e.g. `1 3 3r 0`).
+  - `extend_real.py` — copy of the splits with more real training images per class (for 1K/4K and the 1×k curve).
   - `common.py` (data, models, training, evaluation) and `runner.py` (scenario flow and options).
-- `datadream.sh` — install, download, setup, train, generate, collect.
+- `datadream.sh` — install, download, setup, train, generate, collect; generate-plain and collect-plain for 2B/3B.
 - `DataDream/` — git submodule of github.com/ExplainableML/DataDream, pinned at `a71515f`.
   `datadream_setup.py` edits files inside it; those edits are generated, never commit them
   into the submodule (`git -C DataDream checkout -- .` undoes them).
-- `data/splits/`, `data/synthetic/manifest.csv`, `data/synthetic/generation.json` — commit these.
+- `data/splits/`, `data/splits_real*/`, and `manifest.csv` + `generation.json` in `data/synthetic/` and
+  `data/synthetic_plain/` — commit these.
   `data/real/` (links), synthetic images, `outputs/`, `results/` and `models/` are git-ignored.
 - `dataloader.py` — the earlier loader with a random split; the pipelines do not use it.
 
@@ -52,6 +56,22 @@ gcloud compute ssh synthetic-sidekick-gpu \
 | 8 | full fine-tuning | real | synthetic |
 
 Measured: test accuracy, macro F1, training time, peak GPU memory, inference latency.
+
+## Controls
+
+| ID | Script | Same as | What changes | Question |
+|---|---|---|---|---|
+| 0 | `scenario0_zeroshot.py` | 6, 7 | no training, no helper | How much does any training add? |
+| 3R | `scenario3r_linear_real_helper_real.py` | 3 | helper trains on the real data instead of synthetic | Is 3's gain from synthetic images or from combining two models? |
+| 8R | `scenario8r_finetune_real_helper_real.py` | 8 | helper trains on the real data instead of synthetic | The same, for full fine-tuning |
+| S | `scenarios_linear_synthetic.py` | 1 | final layer trains on synthetic only | How informative are the synthetic images on their own? |
+| 2B | `scenario2b_linear_mixed_plain_sd.py` | 2 | synthetic images from plain SD 2.1 (no DataDream) | Is DataDream's adaptation worth it when mixing? |
+| 3B | `scenario3b_linear_real_helper_plain_sd.py` | 3 | helper on plain SD 2.1 images | The same, for the helper |
+| 1K | `scenario1k_linear_real_extended.py` | 1 | more real images per class (e.g. 64) | Is a synthetic image worth as much as a real one? |
+| 4K | `scenario4k_finetune_real_extended.py` | 4 | more real images per class | The same, for full fine-tuning |
+
+Still planned, not built: augmentation controls 2A, 5A, 7A and augmented-real helpers 3C, 8C
+(`documents/experiment_design.md`).
 
 ## Decisions and why
 
@@ -143,6 +163,17 @@ Measured: test accuracy, macro F1, training time, peak GPU memory, inference lat
   the write-up). If two scenarios you compare differ by less than about one std, add seeds
   for just those.
 
+- **Every comparison has a control that changes one thing.** 0 is the floor. 3R and 8R
+  keep the helper but train it on the same real data, so a win for 3 or 8 counts only if it
+  beats them: combining two models with a tuned weight usually helps a little whatever the
+  helper learned. S measures the synthetic set on its own. 2B and 3B (plain SD 2.1, same
+  prompt and count) test whether DataDream's adaptation matters. 1K and 4K add real images
+  instead of synthetic (Geng et al.'s question: is a synthetic image worth a real one?);
+  their splits keep the same classes, val, test and original 16 images, and DataDream stays
+  on the 16. Controls with extra data are skipped until it exists, so the main runs never wait.
+- **DataDream's `generate.py` rejects its own plain mode** (`assert mode == "datadream" and
+  n_shot >= 1`); `datadream_setup.py` rewrites the check so `generate-plain` works.
+
 ### Tracking
 
 - `data/splits/*.csv` list every real image used (path, label, class, observation); commit them.
@@ -168,5 +199,8 @@ Not done yet:
    `transformers`), so the first run may need pins; measure training and generation time.
 3. Look at a grid of generated images next to real ones before running the scenarios.
 4. Pilot (`run_all --pilot`, plus a few learning rates) to fix the step counts, then the full runs.
-5. Controls (2A, 3C, 5A, 7A, 8C, 2B, 3B), analysis runs and extra evaluations planned in
-   `documents/experiment_design.md` (problem statement and rationale are there too).
+5. Controls 0, 3R, 8R, S, 2B, 3B, 1K, 4K are built (tested on fake data); 2B/3B need
+   `generate-plain` + `collect-plain` on the VM, 1K/4K need `extend_real.py`.
+6. Still planned in `documents/experiment_design.md`: augmentation controls (2A, 5A, 7A,
+   3C, 8C), synthetic subsets, calibration, per-species accuracy, unknown-species detection,
+   forgetting (problem statement and rationale are there too).

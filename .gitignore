@@ -11,3 +11,6 @@ data/synthetic/*
 !data/synthetic/.gitkeep
 !data/synthetic/manifest.csv
 !data/synthetic/generation.json
+data/synthetic_plain/*
+!data/synthetic_plain/manifest.csv
+!data/synthetic_plain/generation.json

@@ -15,6 +15,23 @@ evaluated on the real test images.
 | 7 | `scenario7_zeroshot_helper_mixed.py` | zero-shot | none | real + synthetic |
 | 8 | `scenario8_finetune_real_helper_synthetic.py` | full fine-tuning | real | synthetic |
 
+**Controls.** Each copies a scenario and changes one thing, so the difference between
+the pair comes from that one thing (see `documents/experiment_design.md`).
+
+| ID | Script | Same as | What changes | Question |
+|---|---|---|---|---|
+| 0 | `scenario0_zeroshot.py` | 6, 7 | no training, no helper | How much does any training add? |
+| 3R | `scenario3r_linear_real_helper_real.py` | 3 | helper trains on the real data instead of synthetic | Is 3's gain from synthetic images or from combining two models? |
+| 8R | `scenario8r_finetune_real_helper_real.py` | 8 | helper trains on the real data instead of synthetic | The same, for full fine-tuning |
+| S | `scenarios_linear_synthetic.py` | 1 | final layer trains on synthetic only | How informative are the synthetic images on their own? |
+| 2B | `scenario2b_linear_mixed_plain_sd.py` | 2 | synthetic images from plain SD 2.1 (no DataDream) | Is DataDream's adaptation worth it when mixing? |
+| 3B | `scenario3b_linear_real_helper_plain_sd.py` | 3 | helper on plain SD 2.1 images | The same, for the helper |
+| 1K | `scenario1k_linear_real_extended.py` | 1 | more real images per class (e.g. 64) | Is a synthetic image worth as much as a real one? |
+| 4K | `scenario4k_finetune_real_extended.py` | 4 | more real images per class | The same, for full fine-tuning |
+
+2B and 3B need a second synthetic set, and 1K and 4K need extended splits; see step 5.
+`run_all` skips them, with a message, until that data exists.
+
 ## Steps
 
 Run all commands from the repository root.
@@ -92,13 +109,28 @@ Run all commands from the repository root.
 
    ```bash
    python -m pipelines.run_all --linear-steps <N> --helper-steps <N> --ft-steps <N>
-   python -m pipelines.run_all --scenarios 2 3 --seeds 0 1 2 3 4 5 6 ...   # more seeds where needed
+   python -m pipelines.run_all --scenarios 2 3 3r --seeds 0 1 2 3 4 5 6 ...   # more seeds where needed
    ```
 
-   Scenarios 4, 5 and 8 (full fine-tuning, the expensive ones) use `--finetune-seeds`
+   Full fine-tuning scenarios (4, 5, 8, 8R, 4K; the expensive ones) use `--finetune-seeds`
    (default 0 1 2); the others use `--seeds` (default 0–4). A single scenario can also be
    run on its own, e.g. `python -m pipelines.scenario3_linear_real_helper_synthetic --seed 0`.
    Run any script with `--help` to see every option.
+
+5. **Extra data for controls 2B, 3B, 1K and 4K.**
+
+   ```bash
+   bash datadream.sh generate-plain   # plain SD 2.1, same prompt and count, no DataDream training
+   bash datadream.sh collect-plain    # -> data/synthetic_plain/ (+ manifest.csv, generation.json)
+   python -m pipelines.extend_real --shots 64 --out data/splits_real64 \
+       --metadata <the same CSVs as step 1> --image-root <the same folders>
+   ```
+
+   `extend_real.py` copies the splits and adds real training images until each class has
+   `--shots`: the same classes, validation and test images, and the original 16 training
+   images plus new ones (from new observations first). For the 1×k curve, make several
+   (e.g. `--shots 24`, `32`, `48`, each with its own `--out`) and run 1K once per folder:
+   `python -m pipelines.run_all --scenarios 1k --extended-splits data/splits_real32 --out-dir results/real32`.
 
 ## What each run does
 

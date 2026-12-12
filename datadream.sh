@@ -9,6 +9,10 @@
 #   bash datadream.sh generate   # make $IMAGES images per class
 #   bash datadream.sh collect    # copy them to data/synthetic/ with manifest.csv and generation.json
 #
+# For controls 2B and 3B, images from plain Stable Diffusion 2.1 (no DataDream), same prompt and count:
+#   bash datadream.sh generate-plain   # no training needed; run setup first
+#   bash datadream.sh collect-plain    # copy them to data/synthetic_plain/
+#
 # Settings, as environment variables (defaults in brackets):
 #   DATASET [fungi]  SHOTS [16]  SEED [0]  EPOCHS [200]  IMAGES [200]  OVERWRITE [unset]
 #   PRECISION [no]: training precision, no (fp32, as in the authors' script) or bf16 (about 2x
@@ -70,5 +74,17 @@ case "${1:-}" in
       "images_per_class=$images" "guidance_scale=$guidance" "inference_steps=$steps" sd=sd2.1 \
       "train_precision=$precision"
     ;;
-  *) echo 'Usage: bash datadream.sh install|download|setup|train|generate|collect' >&2; exit 2 ;;
+  generate-plain)
+    cd DataDream/generate
+    exec python generate.py "--dataset=$dataset" --mode=zeroshot --n_shot=0 --n_template=1 \
+      --n_set_split=1 --split_idx=0 --bs=10 "--seed=$seed" "--n_img_per_class=$images" \
+      "--guidance_scale=$guidance" "--num_inference_steps=$steps"
+    ;;
+  collect-plain)
+    src="outputs/generated/$dataset/sd2.1/gs${guidance}_nis${steps}/shot0_template1/train"
+    exec python -m pipelines.collect_synthetic --source "$src" --dest data/synthetic_plain \
+      ${OVERWRITE:+--overwrite} --settings mode=plain_sd "dataset=$dataset" "seed=$seed" \
+      "images_per_class=$images" "guidance_scale=$guidance" "inference_steps=$steps" sd=sd2.1
+    ;;
+  *) echo 'Usage: bash datadream.sh install|download|setup|train|generate|collect|generate-plain|collect-plain' >&2; exit 2 ;;
 esac

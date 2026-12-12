@@ -104,7 +104,10 @@ cheaper per step; we keep it that way and state it in the write-up.
 | 7 | zero-shot | — | real + synthetic |
 | 8 | full fine-tuning | real | synthetic |
 
-### Controls (planned)
+### Controls
+
+Built: 0, 3R, 8R, S, 2B, 3B, 1K, 4K (see `pipelines/README.md`). Still planned: 2A, 5A, 7A,
+3C, 8C.
 
 Each control copies a scenario exactly and changes one ingredient, so a difference
 between the pair comes from that ingredient. A control is named after the scenario it
@@ -132,7 +135,20 @@ These matter most for the central question. Combining two models with a tuned we
 usually adds a little accuracy whatever the helper was trained on. Without 3C and 8C, a
 win for scenario 3 or 8 could just come from having two models.
 
-**B: plain Stable Diffusion 2.1 (no DataDream adaptation), same prompt, 200 per species.**
+**R: helper trained on the same real data (built).** The simplest version of the C
+question: same structure as 3 and 8, but the helper sees only the real training images.
+C (augmented real) is the stronger version of the same control.
+
+| # | Same as | Question |
+|---|---|---|
+| 3R | 3 | Does a synthetic helper beat a helper on the real data we already have? |
+| 8R | 8 | Same, with full fine-tuning |
+
+**0: zero-shot CLIP alone (built).** No training and no helper: the floor for every
+scenario, and the base that 6 and 7 add a helper to.
+
+**B: plain Stable Diffusion 2.1 (no DataDream adaptation), same prompt, 200 per species (built:
+`bash datadream.sh generate-plain`, then scenarios 2B and 3B).**
 
 | # | Same as | Question |
 |---|---|---|
@@ -152,8 +168,8 @@ features once and use them as the "synthetic" pool. Planned option in `runner.py
 
 | Run | Setup | Why |
 |---|---|---|
-| S | final layer trained on synthetic only, tested on real | Measures how much real-world information the synthetic images contain. This is an analysis run; the baseline is still scenario 1. |
-| 1×k | scenario 1 with 24, 32 and 48 real images per species | Accuracy vs real images, so results can be stated as "200 synthetic images ≈ X real images" |
+| S (built) | final layer trained on synthetic only, tested on real | Measures how much real-world information the synthetic images contain. This is an analysis run; the baseline is still scenario 1. |
+| 1×k (built: `extend_real.py` + scenario 1K; 4K for full fine-tuning) | scenario 1 with 24, 32 and 48 real images per species | Accuracy vs real images, so results can be stated as "200 synthetic images ≈ X real images" |
 | 2/3 × n | scenarios 2 and 3 with 50 and 100 synthetic images per species (subsets of the same set) | Whether more synthetic images keep helping. No new generation needed. |
 
 ## 7. Evaluation beyond accuracy (planned)

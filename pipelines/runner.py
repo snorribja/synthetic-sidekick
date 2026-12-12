@@ -30,6 +30,9 @@ class Scenario:
     main: str                 # "zeroshot", "linear" (frozen backbone, final layer) or "finetune" (full)
     main_data: tuple = ()     # data the main model trains on: "real" and/or "synthetic"
     helper_data: tuple = ()   # data the helper trains on; empty means no helper
+    synthetic_set: str = "datadream"  # "datadream" (--synthetic-dir) or "plain" (--plain-synthetic-dir)
+    real_set: str = "base"    # "base" (train.csv in --splits) or "extended" (train.csv in --extended-splits)
+    controls: tuple = ()      # for controls: the scenarios this one is compared with
 
 
 def parse_args(argv=None):
@@ -37,6 +40,10 @@ def parse_args(argv=None):
     p.add_argument("--splits", type=Path, default=Path("data/splits"), help="Output of prepare_splits.py")
     p.add_argument("--synthetic-dir", type=Path, default=Path("data/synthetic"),
                    help="DataDream images as <class>/<image>")
+    p.add_argument("--plain-synthetic-dir", type=Path, default=Path("data/synthetic_plain"),
+                   help="Images from Stable Diffusion without DataDream (controls 2B, 3B)")
+    p.add_argument("--extended-splits", type=Path, default=Path("data/splits_real64"),
+                   help="Output of extend_real.py: more real training images per class (controls 1K, 4K)")
     p.add_argument("--out-dir", type=Path, default=Path("results"))
     p.add_argument("--device", default=common.pick_device())
     p.add_argument("--seed", type=int, default=0, help="Training seed (init, batch order); not the data split")
@@ -57,6 +64,14 @@ def parse_args(argv=None):
     return p.parse_args(argv)
 
 
+def data_sources(scenario, args):
+    """The synthetic image folder (or None) and the extended splits folder (or None) a scenario reads."""
+    synthetic = None
+    if "synthetic" in scenario.main_data + scenario.helper_data:
+        synthetic = args.plain_synthetic_dir if scenario.synthetic_set == "plain" else args.synthetic_dir
+    return synthetic, args.extended_splits if scenario.real_set == "extended" else None
+
+
 def run(scenario, args):
     print(f"== {scenario.name} (seed {args.seed}): {scenario.description}")
     common.seed_everything(args.seed)
@@ -70,15 +85,18 @@ def run(scenario, args):
     if device == "cuda":
         torch.cuda.empty_cache()
 
-    uses_synthetic = "synthetic" in scenario.main_data + scenario.helper_data
-    data = {"real": common.SplitDataset(args.splits / "train.csv", preprocess)}
-    if uses_synthetic:
-        data["synthetic"] = common.synthetic_dataset(args.synthetic_dir, classes, preprocess)
+    synthetic_dir, extended_splits = data_sources(scenario, args)
+    real_dir = extended_splits or args.splits
+    if extended_splits and common.load_classes(extended_splits) != classes:
+        raise SystemExit(f"{extended_splits} has different classes from {args.splits}; rebuild it with extend_real.py")
+    data = {"real": common.SplitDataset(real_dir / "train.csv", preprocess)}
+    if synthetic_dir:
+        data["synthetic"] = common.synthetic_dataset(synthetic_dir, classes, preprocess)
     val_set = common.SplitDataset(args.splits / "val.csv", preprocess)
     test_set = common.SplitDataset(args.splits / "test.csv", preprocess)
     batch_size = {"real": args.real_batch, "synthetic": args.synthetic_batch}
 
-    result = {**asdict(scenario), **tracking.provenance(args, uses_synthetic), "n_classes": len(classes),
+    result = {**asdict(scenario), **tracking.provenance(args, synthetic_dir, extended_splits), "n_classes": len(classes),
               **{f"n_{source}_train": len(images) for source, images in data.items()}}
 
     common.reset_peak_memory(device)

@@ -147,8 +147,8 @@ def file_digest(path):
         return hashlib.md5(f.read()).hexdigest()
 
 
-def image_folder(args, rng):
-    """Rows of (path, class, group); each image is its own group and test is a random share per class."""
+def load_image_folder(args):
+    """Rows of (path, class, group) for every readable, non-duplicate image; the group is the file's MD5."""
     root = Path(args.image_folder)
     rows = [(str(path), class_dir.name)
             for class_dir in sorted(p for p in root.iterdir() if p.is_dir())
@@ -159,7 +159,12 @@ def image_folder(args, rng):
     broken = df["group"].isna()
     duplicated = df["group"].duplicated() & ~broken
     print(f"Dropping {broken.sum()} unreadable images and {duplicated.sum()} exact duplicates")
-    df = df[~broken & ~duplicated]
+    return df[~broken & ~duplicated]
+
+
+def image_folder(args, rng):
+    """Rows of (path, class, group); each image is its own group and test is a random share per class."""
+    df = load_image_folder(args)
     is_test = hold_out(df, args.test_fraction, rng)
     return df[~is_test], df[is_test]
 

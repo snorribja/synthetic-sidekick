@@ -206,6 +206,23 @@ git add data/synthetic/manifest.csv data/synthetic/generation.json
 git commit -m "Add synthetic set record (DataDream, 200 per species)" && git push
 ```
 
+### Extra data for the controls
+
+Controls 2B and 3B need images from plain Stable Diffusion (no DataDream), and 1K and 4K
+need more real training images. Inside `tmux`, after `setup`:
+
+```bash
+bash datadream.sh generate-plain   # no training; a few hours for 200 per species
+bash datadream.sh collect-plain    # -> data/synthetic_plain/
+python -m pipelines.extend_real --shots 64 --out data/splits_real64 \
+    --metadata <the same CSVs as step 3> --image-root <the same folders as step 3>
+git add data/synthetic_plain/manifest.csv data/synthetic_plain/generation.json data/splits_real64
+git commit -m "Add plain-SD synthetic set record and 64-shot splits" && git push
+```
+
+`extend_real` prints a warning if some species have fewer than 64 usable training images;
+send that line back.
+
 ## 5. Pilot: choose the training lengths
 
 ```bash
@@ -231,8 +248,9 @@ Commit and push any code changes first, so every result points at an exact commi
 python -m pipelines.run_all --linear-steps <N> --helper-steps <N> --ft-steps <N>
 ```
 
-By default this runs scenarios 1, 2, 3, 6 and 7 with seeds 0–4, and scenarios 4, 5 and 8
-(full fine-tuning) with seeds 0–2. The results go to `results/`: one JSON per run, plus
+By default this runs all scenarios and controls: seeds 0–4 for the cheap ones, and seeds
+0–2 for full fine-tuning (4, 5, 8, 8R, 4K). Controls whose extra data doesn't exist yet
+(2B, 3B, 1K, 4K) are skipped with a message. The results go to `results/`: one JSON per run, plus
 `summary.csv` and `summary_mean_std.csv`. Copy them to your laptop with `gcloud compute scp
 --recurse` (as above), or upload them wherever the team keeps results. `results/` is
 git-ignored.
