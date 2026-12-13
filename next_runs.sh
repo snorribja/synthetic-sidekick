@@ -59,6 +59,10 @@ if [ -n "$(git status --porcelain --untracked-files=no --ignore-submodules=dirty
   git status --short --untracked-files=no
   exit 1
 fi
+if ! python -c "import torch, sys; sys.exit(0 if torch.cuda.is_available() else 1)"; then
+  echo "No GPU: PyTorch can't see CUDA (check nvidia-smi). Everything would run on the CPU, ~100x slower."
+  exit 1
+fi
 log "code at $(git rev-parse --short HEAD); steps: $steps"
 trap finish EXIT  # from here on, shut down at the end (or on an error) if STOP_VM=1
 
