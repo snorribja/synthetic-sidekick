@@ -178,6 +178,10 @@ Run all commands from the repository root.
    It runs every step of "Next experiments" in order, each into its own folder under
    `results/`, and refuses to start with uncommitted changes. `STEPS="lr final"` runs only
    some steps; the script's header lists them and its other options.
+   If it stops partway, start it again the same way: runs already in a results folder are
+   read back, not redone (`run_all` does this; `--rerun` redoes them). It deletes saved
+   fine-tuned models that nothing reuses (all but scenario 4's) and refuses to start with
+   less than 6 GB free: the 49 GB disk filled up on the first attempt (2026-12-13).
 
 ## What each run does
 

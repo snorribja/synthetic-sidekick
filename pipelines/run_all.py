@@ -16,6 +16,8 @@ others (see runner.py, --checkpoint-dir).
 Writes results/<scenario>_seed<N>.json for every run, results/summary.csv (one row
 per run), results/summary_mean_std.csv (mean, std and count per scenario) and
 results/per_species.csv (test accuracy per species, mean over seeds).
+A run whose <scenario>_seed<N>.json is already in --out-dir is read back instead of
+redone, so a crashed run_all can simply be restarted; --rerun redoes them.
 Full fine-tuning scenarios (finetune_*) use --finetune-seeds because they are the
 expensive ones; the rest use --seeds.
 
@@ -147,6 +149,8 @@ def main():
     pick.add_argument("--seeds", type=int, nargs="+", default=[0, 1, 2, 3, 4])
     pick.add_argument("--finetune-seeds", type=int, nargs="+", default=[0, 1, 2])
     pick.add_argument("--pilot", action="store_true")
+    pick.add_argument("--rerun", action="store_true",
+                      help="Redo runs whose <scenario>_seed<N>.json is already in --out-dir (default: read them back)")
     pick.add_argument("--tolerance", type=float, default=0.005, help="Pilot: accuracy gap that counts as levelled off")
     chosen, rest = pick.parse_known_args()
     args = parse_args(rest)
@@ -173,7 +177,13 @@ def main():
     for scenario in todo:
         seeds = chosen.finetune_seeds if scenario.main == "finetune" else chosen.seeds
         for seed in seeds[:1] if chosen.pilot else seeds:
-            results.append(run(scenario, argparse.Namespace(**{**vars(args), "seed": seed})))
+            # A run whose result is already in --out-dir (e.g. before a crash) is read back, not redone.
+            done = args.out_dir / f"{scenario.name}_seed{seed}.json"
+            if done.exists() and not chosen.rerun:
+                print(f"== {scenario.name} (seed {seed}): already done, reading {done}")
+                results.append(json.loads(done.read_text()))
+            else:
+                results.append(run(scenario, argparse.Namespace(**{**vars(args), "seed": seed})))
 
     if chosen.pilot:
         write_pilot(results, args.out_dir, args.eval_every, chosen.tolerance)

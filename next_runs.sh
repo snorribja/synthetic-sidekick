@@ -63,7 +63,22 @@ if ! python -c "import torch, sys; sys.exit(0 if torch.cuda.is_available() else 
   echo "No GPU: PyTorch can't see CUDA (check nvidia-smi). Everything would run on the CPU, ~100x slower."
   exit 1
 fi
-log "code at $(git rev-parse --short HEAD); steps: $steps"
+# Each fully fine-tuned model saved in outputs/checkpoints/ is 345 MB, and a full disk crashed the
+# first attempt (2026-12-13). Only scenario 4's (finetune_real_seed*) are loaded again, by 8 and 8C;
+# the others (5, 5A, 5AS and the sweeps) are never reused, so they are deleted after each batch.
+prune_checkpoints() {
+  find outputs/checkpoints -maxdepth 1 -type f \( -name '*.tmp' -o \( -name 'finetune_*.pt' ! -name 'finetune_real_seed*' \) \) \
+    -delete 2>/dev/null || true
+}
+prune_checkpoints
+free_gb=$(df -Pk . | awk 'NR==2 {print int($4 / 1048576)}')
+if [ "$free_gb" -lt 6 ]; then
+  echo "Only ${free_gb} GB free on the disk; ~6 GB are needed (up to 14 fine-tuned models of 345 MB at once in \"final\", plus results)."
+  echo "Free some space first: du -sh ~/* outputs/* | sort -h"
+  exit 1
+fi
+log "code at $(git rev-parse --short HEAD); steps: $steps; ${free_gb} GB free"
+log "runs already in a results folder are read back, not redone"
 trap finish EXIT  # from here on, shut down at the end (or on an error) if STOP_VM=1
 
 # ---------------------------------------------------------------- cost
@@ -130,6 +145,7 @@ print(' '.join(s.label for s in all_scenarios().values() if s.real_set != 'exten
   # shellcheck disable=SC2086
   python -m pipelines.run_all --scenarios $scenarios --seeds $seeds --finetune-seeds $ft_seeds \
     "${CHEAP[@]}" "${FT[@]}" --out-dir results/final
+  prune_checkpoints
 fi
 
 # ---------------------------------------------------------------- gap
@@ -148,6 +164,7 @@ if want weight; then
     if [ "${FINETUNE_SWEEPS:-}" = 1 ]; then
       python -m pipelines.run_all --scenarios 5 --finetune-seeds 0 1 2 --synthetic-loss-weight "$w" \
         "${CHEAP[@]}" "${FT[@]}" --out-dir "results/loss_weight_${w}_finetune"
+      prune_checkpoints
     fi
   done
 fi
@@ -162,6 +179,7 @@ if want subsets; then
     if [ "${FINETUNE_SWEEPS:-}" = 1 ]; then
       python -m pipelines.run_all --scenarios 5 8 --finetune-seeds 0 1 2 --synthetic-per-class "$n" \
         "${CHEAP[@]}" "${FT[@]}" --out-dir "results/synth_per_class_${n}_finetune"
+      prune_checkpoints
     fi
   done
 fi
