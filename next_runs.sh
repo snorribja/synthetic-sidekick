@@ -49,7 +49,7 @@ want() { [[ " $steps " == *" $1 "* ]]; }
 FT=(--ft-lr 2e-5 --ft-steps 850)
 gen_dir=outputs/generated/fungi/sd2.1/gs2.0_nis50/shot16_seed0_template1_lr0.0001_ep200_dswise/train
 fungi=~/datasets/FungiTastic
-meta=$fungi/metadata/FungiTastic-Mini
+meta=$fungi/FungiTastic-Mini  # the CSVs sit beside the val/ and test/ image folders
 
 # DataDream's own files are edited by datadream_setup.py and never committed, so changes inside
 # the submodule don't count (tracking.py records them separately as datadream_modified).
