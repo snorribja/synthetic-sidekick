@@ -69,6 +69,8 @@ def parse_args(argv=None):
     p.add_argument("--weight-decay", type=float, default=1e-4, help="For the final layer and helper")
     p.add_argument("--linear-steps", type=int, default=2000)
     p.add_argument("--linear-lr", type=float, default=1e-3)
+    p.add_argument("--weight-steps", type=int, choices=(21, 101), default=21,
+                   help="Number of helper weights to validate, including 0 and 1")
     p.add_argument("--helper-steps", type=int, default=2000)
     p.add_argument("--helper-lr", type=float, default=1e-3)
     p.add_argument("--ft-steps", type=int, default=1000)
@@ -231,7 +233,8 @@ def run(scenario, args):
             trained = common.train_on_features(helper, sources, val_features, args.helper_steps, args.helper_lr,
                                                args, "helper")
             helper.requires_grad_(False)
-            weight, result["combined_val_accuracy"] = common.choose_weight(clf.head, helper, val_features)
+            weight, result["combined_val_accuracy"], result["val_curve_weight"] = common.choose_weight(
+                clf.head, helper, val_features, steps=args.weight_steps)
         result.update({"helper_val_accuracy": trained["best_val_accuracy"], "helper_best_step": trained["best_step"],
                        "val_curve_helper": trained["val_curve"]})
     result["helper_weight"] = weight

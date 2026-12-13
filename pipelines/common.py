@@ -284,12 +284,12 @@ def choose_weight(head, helper, val, steps=21):
     helper.eval()
     x, y = val
     main_probs, helper_probs = head(x).softmax(-1), helper(x).softmax(-1)
-    best_weight, best_acc = 0.0, -1.0
+    curve = []
     for weight in torch.linspace(0, 1, steps).tolist():
         acc = (combine(main_probs, helper_probs, weight).argmax(-1) == y).float().mean().item()
-        if acc > best_acc:
-            best_weight, best_acc = weight, acc
-    return best_weight, best_acc
+        curve.append((weight, acc))
+    best_weight, best_acc = max(curve, key=lambda point: point[1])
+    return best_weight, best_acc, curve
 
 
 @torch.no_grad()
