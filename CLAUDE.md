@@ -21,6 +21,8 @@ DataDream (Kim et al., 2024). Main dataset: FungiTastic (Picek et al., 2025).
   - `flops.py` — counts FLOPs per image for each model part; `runner.py` multiplies by the work each run does.
   - `domain_gap.py` — proxy A-distance between real and synthetic (or augmented) images, per species,
     joined with each species' gain from synthetic images.
+  - `species_analysis.py` — which species gain from synthetic or augmented images, against their
+    zero-shot, real-only and synthetic-only accuracy and their domain gap.
   - `synthetic_cost.py` — FLOPs of DataDream training and generation (run on the VM), written to `cost.json`
     beside each image set. `costs.py` — `results/costs.csv`: each scenario's own cost plus its data's one-off cost.
 - `next_runs.sh` — runs the follow-up experiments on the VM (learning-rate pilot, final runs with
@@ -285,7 +287,7 @@ back finished runs and `next_runs.sh` deletes saved fine-tuned models nothing re
 Not done yet:
 1. 1K: `STEPS=extrareal STOP_VM=1 bash next_runs.sh` on the VM (~30 min), then commit
    `data/splits_real*/` and copy `results/extrareal_*` into `results_vm2/`.
-2. Analyses with no GPU: temperature scaling and reliability diagrams (4, 5, 8, 8C), and
-   per-species gains against zero-shot accuracy.
+2. Temperature scaling and reliability diagrams (4, 5, 8, 8C). Runs save only predicted
+   labels, so this needs the runs redone with their probabilities saved (GPU).
 3. Further experiments: see `pipelines/README.md`, "Next experiments".
 4. Look at a grid of generated images next to real ones (`real_vs_synthetic.jpg` on the VM).

@@ -300,6 +300,15 @@ Zero-shot CLIP (0) gets 17.5; the final layer on synthetic images only (S) gets 
 - **Domain gap:** proxy A-distance 2.00 for synthetic vs real (a linear probe separates them
   perfectly) and 1.99 for augmented vs real. Per species it doesn't predict the gain
   (|ρ| < 0.16, p > 0.4 for every pair).
+- **Which species gain** (`python -m pipelines.species_analysis --results results_vm2/final`):
+  the helper's gain on a species tracks how well the final layer trained on synthetic images
+  alone (S) does on it: ρ = 0.65 for 3 − 1 and 0.68 for 8 − 4 (p < 0.001), still 0.68–0.69 with
+  real-only accuracy held fixed. Mixing's gains barely do (0.19, 0.27), and helpers on augmented
+  images not at all (−0.15, +0.08). Species whose synthetic images are poor (S at 2–6% for
+  *Mycena galopus*, *M. leptocephala*) lose about 3 points with the helper; those with good ones
+  (*Mycena crocata*, 65%) gain up to 8.5. Augmentation helps most where zero-shot CLIP is weak
+  (5A − 4 vs zero-shot accuracy: ρ = −0.51, p = 0.004). Caveat: gains and properties share the
+  same test images.
 
 ### First run (2026-12-12)
 
@@ -366,8 +375,9 @@ Candidates after this run, with their reasoning, are in the "What to try next" s
 3. Synthetic images improved: augmented like the real ones, degraded to match the real photos'
    resolution and JPEG compression (then re-measure the gap), or filtered by correct label vs
    by realism.
-4. Temperature scaling and reliability diagrams for 4, 5, 8, 8C; per-species analysis against
-   zero-shot accuracy (no GPU).
+4. Temperature scaling and reliability diagrams for 4, 5, 8, 8C (needs the runs redone with
+   their probabilities saved). A per-species helper weight, gated by each species'
+   synthetic-only accuracy on validation (see "Which species gain").
 5. Fewer real images (1 and 4 per species, DataDream retrained on each): where synthetic
    images may beat augmentation. About 14 GPU-hours.
 
