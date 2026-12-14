@@ -1,0 +1,42 @@
+{
+  "set": "datadream",
+  "parts": {
+    "datadream_training": {
+      "flops": 288119728963584000,
+      "flops_per_sample": 3001247176704,
+      "samples": 96000,
+      "epochs": 200,
+      "real_images": 480,
+      "resolution": 512,
+      "seconds": 13633.0,
+      "seconds_source": "given by hand (--seconds)"
+    },
+    "generation": {
+      "flops": 1330609609949184000,
+      "flops_per_image": 221768268324864,
+      "images": 6000,
+      "seconds": 44246.542531728745,
+      "seconds_source": "first to last image file in outputs/generated/fungi/sd2.1/gs2.0_nis50/shot16_seed0_template1_lr0.0001_ep200_dswise/train"
+    }
+  },
+  "flops_total": 1618729338912768000,
+  "gpu_seconds_total": 57879.542531728745,
+  "counted": "2026-12-12T08:54:05+00:00",
+  "git_commit": "5bba28d5b4183ff8c13dade97ee8f06a07dd222f",
+  "datadream_commit": "a71515f159a49347977228d49339582eefa53498",
+  "splits_md5": "bc193a2e7e04ebe4898b0ea95f6e9984",
+  "method": "torch.utils.flop_counter (2 FLOPs per multiply-add; matmul, conv, attention)",
+  "settings": {
+    "sd": "/home/Avani/synthetic-sidekick/models/sd2.1",
+    "splits": "/home/Avani/synthetic-sidekick/data/splits",
+    "synthetic_dir": "/home/Avani/synthetic-sidekick/data/synthetic",
+    "timings": "/home/Avani/synthetic-sidekick/outputs/costs",
+    "epochs": 200,
+    "resolution": 512,
+    "rank": 16,
+    "images_per_class": 200,
+    "inference_steps": 50,
+    "guidance_scale": 2.0,
+    "device": "cuda"
+  }
+}

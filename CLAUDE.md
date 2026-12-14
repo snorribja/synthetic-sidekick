@@ -275,12 +275,17 @@ learning-rate pilots and the first full run of 15 scenarios (2026-12-12). Result
 `results_vm/`, summarised in `pipelines/README.md` ("Results") and the Results tab of
 `documents/pipeline_explainer.html`.
 
-Built and tested on fake data (2026-12-12), not yet run: everything in `next_runs.sh`
-(details in `pipelines/README.md`, "Next experiments").
+Second run (2026-12-13, `next_runs.sh` at `ded25ec`): the second learning-rate pilot,
+every scenario with 5 seeds (10 for full fine-tuning), the domain gap, and the loss-weight and
+synthetic-subset sweeps. Results in `results_vm2/`, summarised in `pipelines/README.md`
+("Results") and `documents/results_explainer.html`. Along the way: the GPU driver had to be
+rebuilt for a new kernel (dkms), and a full disk crashed one attempt, so `run_all` now reads
+back finished runs and `next_runs.sh` deletes saved fine-tuned models nothing reuses.
 
 Not done yet:
-1. Commit, then `STOP_VM=1 bash next_runs.sh` on the VM (~7 h). It refuses to start with
-   uncommitted changes.
-2. Copy its `results/` back, commit `data/synthetic/cost.json` and `data/splits_real*/`, and
-   update the Results tab of `documents/pipeline_explainer.html` from `results/final/`.
-3. Look at a grid of generated images next to real ones (`real_vs_synthetic.jpg` on the VM).
+1. 1K: `STEPS=extrareal STOP_VM=1 bash next_runs.sh` on the VM (~30 min), then commit
+   `data/splits_real*/` and copy `results/extrareal_*` into `results_vm2/`.
+2. Analyses with no GPU: temperature scaling and reliability diagrams (4, 5, 8, 8C), and
+   per-species gains against zero-shot accuracy.
+3. Further experiments: see `pipelines/README.md`, "Next experiments".
+4. Look at a grid of generated images next to real ones (`real_vs_synthetic.jpg` on the VM).

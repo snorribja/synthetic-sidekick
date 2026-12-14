@@ -257,6 +257,52 @@ All the shared code is in `common.py`, `runner.py` defines the scenario flow, an
 
 ## Results
 
+### Second run (2026-12-13): the current results
+
+`next_runs.sh` (code at `ded25ec`): every scenario again with the final layer at lr 3e-2 for
+1,600 steps (chosen by a second pilot), 5 seeds and 10 for full fine-tuning, plus the domain
+gap and two sweeps. 1K did not run (wrong metadata path, now fixed).
+
+- **`results_vm2/`**: the copied results; see `results_vm2/README.md`.
+- **`documents/results_explainer.html`**: charts of every scenario, seed-by-seed
+  comparisons, calibration, the sweeps, the domain gap, what is new and what to try next.
+
+Test accuracy, mean ± std over seeds:
+
+| | Final layer | Full fine-tuning | Zero-shot + helper |
+|---|---|---|---|
+| Real only | 1: 50.9 ± 0.7 | 4: 51.5 ± 1.7 | 6: 50.4 ± 1.2 |
+| + synthetic, mixed | 2: 51.3 ± 0.4 | 5: 52.6 ± 1.5 | 7: 50.5 ± 0.8 |
+| + synthetic, helper | 3: 51.3 ± 0.9 | 8: 52.8 ± 1.7 | — |
+| + augmented, mixed | 2A: 52.8 ± 0.2 | 5A: **58.0 ± 0.9** | 7A: 51.9 ± 0.7 |
+| + augmented, helper | 3C: 52.2 ± 1.2 | 8C: 54.5 ± 1.5 | — |
+| + augmented and synthetic, mixed | 2AS: 53.2 ± 0.4 | 5AS: **58.5 ± 1.4** | — |
+| + augmented mixed, synthetic helper | 3AS: 52.8 ± 0.2 | — | — |
+
+Zero-shot CLIP (0) gets 17.5; the final layer on synthetic images only (S) gets 37.0.
+
+- **Synthetic images help a little.** Paired by seed: 8 − 4 = +1.34 ± 0.40 (10 of 10 seeds);
+  3 − 1 = +0.34 (4 of 5); 2 − 1 = +0.38 (3 of 5); 5 − 4 = +1.11 ± 1.97 (7 of 10).
+- **Mixing vs helper ties on accuracy** (8 − 5 = +0.23 ± 1.86; 3 − 2 = −0.03 ± 0.95). For full
+  fine-tuning the helper needs about half the training compute (3.5 vs 6.2 PFLOPs); for the
+  final layer the cost is the same.
+- **Calibration:** mixing synthetic images into fine-tuning raised the test ECE over 4 in all
+  10 seeds (0.145 → 0.214); the synthetic helper lowered it in all 10 (→ 0.064).
+- **Augmentation beats synthetic images in every matched pair**: 5A − 5 = +5.43 (10 of 10),
+  8C − 8 = +1.69 (10 of 10), 2A − 2 = +1.49 (5 of 5), 7A − 7 = +1.45, 3C − 3 = +0.96.
+- **Synthetic images add little on top of augmentation**: 5AS − 5A = +0.41 ± 1.13 (6 of 10),
+  2AS − 2A = +0.45; in 3AS the helper weight was chosen as 0 in every seed.
+- **Loss weight** (share of the mixed loss on synthetic images): scenario 2 gets 51.97, 52.62,
+  51.28, 49.38 at w = 0.1, 0.25, 0.5, 0.75; scenario 7 gets 51.51, 51.45, 50.46, 47.67.
+  A smaller weight helps, as the domain-adaptation bound predicts.
+- **Number of synthetic images** (50, 100, 200 per species): 2 rises 50.20 → 50.91 → 51.28;
+  3 and S stay within a point.
+- **Domain gap:** proxy A-distance 2.00 for synthetic vs real (a linear probe separates them
+  perfectly) and 1.99 for augmented vs real. Per species it doesn't predict the gain
+  (|ρ| < 0.16, p > 0.4 for every pair).
+
+### First run (2026-12-12)
+
 The first full run finished on 2026-12-12 on the GPU VM. It covers 15 scenarios (1K not run
 yet), 5 seeds each and 3 for full fine-tuning. The settings came from the learning-rate pilot
 in `after_generation.sh`: final layer lr 1e-2 for 1,800 steps, helper lr 1e-2 for 1,050
@@ -297,27 +343,33 @@ generation's GPU time as 0 s.
 
 ## Next experiments
 
-All of these are built and tested on fake data; `next_runs.sh` runs them on the VM (step 6
-above). The times are measured on the L4: a final-layer or helper run takes 8–47 s, and a
-full fine-tuning run takes 4–7 min. About 7 hours in all.
+The steps of `next_runs.sh` (step 6 above) all ran on 2026-12-13 except `extrareal` (1K),
+whose metadata path was wrong (fixed in `97df9cf`); results in `results_vm2/`, summarised in
+"Results" above.
 
-| Step in `next_runs.sh` | What | Why | Output |
-|---|---|---|---|
-| `cost` | Adds DataDream's GPU times to `data/synthetic/cost.json`: training 13,633 s (from `dd_train.log`), generation from the first to the last image file (`synthetic_cost.py --times-only`) | `costs.csv` recorded them as 0 s | `data/synthetic/cost.json`, commit it |
-| `lr` | Pilots the final layer and the helper at lr 3e-2, 1e-1 and 3e-1, and picks per model type the best of those and the first run's 1e-2 (mean best validation accuracy over the same scenarios), with that pilot's step count | The first pilot's best rate was the highest tried, and accuracy was still rising (16.6 → 30.2 → 43.4%) | `results/pilot2_lr_*/`, `results/lr_choice.txt` |
-| `final` | Every scenario again with the chosen rates: 5 seeds, and 10 (not 3) for full fine-tuning. Includes the new 2AS, 3AS, 5AS, and records calibration and per-species accuracy | 3 seeds couldn't settle 5 vs 4 or 8 vs 5 (std of the paired difference 3 points); the first run had uncommitted changes | `results/final/` |
-| `gap` | Proxy A-distance per species, joined with the per-species gains | Tests the conjecture: species whose synthetic images are further from the real ones should gain less | `results/final/domain_gap*.csv` |
-| `weight` | 2 and 7 with the non-real share of the loss at 0.1, 0.25 and 0.75 (0.5 is the default, in `final`); `FINETUNE_SWEEPS=1` adds 5 | The bound predicts a smaller weight helps when the gap is large; mixing fixes it at 0.5 | `results/loss_weight_<w>/` |
-| `subsets` | 2, 3, 7 and S with 50 and 100 synthetic images per species (200 is in `final`); `FINETUNE_SWEEPS=1` adds 5 and 8 | Does the small gain grow with more images, or level off? | `results/synth_per_class_<n>/` |
-| `extrareal` | Builds splits with 32 and 64 real images per species and runs 1K on each | How many real images is a synthetic one worth? | `results/extrareal_<k>/`, `data/splits_real*/` |
+| Step in `next_runs.sh` | What | Output |
+|---|---|---|
+| `cost` | Adds DataDream's GPU times to `data/synthetic/cost.json` (training 13,633 s, generation 44,247 s) | `data/synthetic/cost.json` |
+| `lr` | Pilots the final layer and the helper at lr 3e-2, 1e-1 and 3e-1 and picks per model type (final layer 3e-2, 1,600 steps; helper stays 1e-2, 1,050 steps) | `pilot2_lr_*/`, `lr_choice.txt` |
+| `final` | Every scenario with the chosen rates: 5 seeds, 10 for full fine-tuning; calibration and per-species accuracy | `final/` |
+| `gap` | Proxy A-distance per species, joined with the per-species gains | `final/domain_gap*.csv` |
+| `weight` | 2 and 7 with the synthetic share of the loss at 0.1, 0.25, 0.75; `FINETUNE_SWEEPS=1` adds 5 (not run) | `loss_weight_<w>/` |
+| `subsets` | 2, 3, 7 and S with 50 and 100 synthetic images per species; `FINETUNE_SWEEPS=1` adds 5 and 8 (not run) | `synth_per_class_<n>/` |
+| `extrareal` | Splits with 32 and 64 real images per species, and 1K on each | not run yet: `STEPS=extrareal bash next_runs.sh` |
 
-Calibration and per-species accuracy (item 9 of the earlier list) are now recorded by every
-run, so `final` covers them; `per_species.csv` and `domain_gap.csv` together show which
-species synthetic images help or hurt.
+Candidates after this run, with their reasoning, are in the "What to try next" section of
+`documents/results_explainer.html`:
+
+1. 1K (ready to run, about 30 min).
+2. The loss-weight sweep for full fine-tuning (`FINETUNE_SWEEPS=1`), to see whether a smaller
+   weight removes the calibration cost of mixing.
+3. Synthetic images improved: augmented like the real ones, degraded to match the real photos'
+   resolution and JPEG compression (then re-measure the gap), or filtered by correct label vs
+   by realism.
+4. Temperature scaling and reliability diagrams for 4, 5, 8, 8C; per-species analysis against
+   zero-shot accuracy (no GPU).
+5. Fewer real images (1 and 4 per species, DataDream retrained on each): where synthetic
+   images may beat augmentation. About 14 GPU-hours.
 
 Not planned: plain Stable Diffusion (2B, 3B), which needs a second ~12 h generation run, and
 4K, which 1K covers.
-
-After the runs: copy `results/` back (e.g. into `results_vm/` again), commit
-`data/synthetic/cost.json` and `data/splits_real*/`, and update the Results tab of
-`documents/pipeline_explainer.html`.

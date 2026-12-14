@@ -1,0 +1,18 @@
+{
+  "linear": {
+    "flag": "--linear-steps",
+    "suggested_steps": 1750,
+    "slowest_scenario": "linear_real_aug",
+    "plateau_step": 1450,
+    "pilot_budget": 2000,
+    "still_improving": false
+  },
+  "helper": {
+    "flag": "--helper-steps",
+    "suggested_steps": 1800,
+    "slowest_scenario": "zeroshot__helper_real_synth",
+    "plateau_step": 1500,
+    "pilot_budget": 2000,
+    "still_improving": false
+  }
+}
