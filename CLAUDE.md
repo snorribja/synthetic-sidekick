@@ -21,6 +21,20 @@ DataDream (Kim et al., 2024). Main dataset: FungiTastic (Picek et al., 2025).
   - `flops.py` — counts FLOPs per image for each model part; `runner.py` multiplies by the work each run does.
   - `domain_gap.py` — proxy A-distance between real and synthetic (or augmented) images, per species,
     joined with each species' gain from synthetic images.
+  - `continual.py` — continual-learning test with frozen CLIP: species in two stages, what to keep
+    of the old ones (photos, statistics, DataDream images, nothing) and how to use it; see
+    `documents/experiment_design.md` section 11. Writes `results/continual/`.
+  - `continual_finetune.py` — step 2 of the continual test: CLIP fine-tuned at every stage (`ft_*`) or
+    at stage 1 only, then frozen (`freeze_*`); same memories. Writes `results/continual_ft/`.
+  - `continual_routers.py` — better routers for continual.py's per-stage heads, on its cached features (CPU).
+  - `gap_experiments.py` — real-vs-synthetic gap on cached CLIP features: is its direction shared across
+    species, does a shared fix (centering, CORAL) help mixing or continual replay, and per-species
+    helper weights from the helper's accuracy on the real training photos. Writes `results/gap/`.
+  - `calibration_controls.py` — is the helper's calibration gain just softening? Against temperature
+    scaling and blending toward uniform; `linear` (CPU) and `finetune` (GPU, scenario 4's saved models).
+  - `synthetic_quality.py` — fidelity, diversity and memorization of the synthetic and augmented sets
+    per species, against each species' gain. Features on GPU (cached), the rest CPU.
+  - `temporal_shift.py` — drop from 2022 validation to 2023 test per configuration, from run files.
   - `species_analysis.py` — which species gain from synthetic or augmented images, against their
     zero-shot, real-only and synthetic-only accuracy and their domain gap.
   - `synthetic_cost.py` — FLOPs of DataDream training and generation (run on the VM), written to `cost.json`

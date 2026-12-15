@@ -215,3 +215,80 @@ inference FLOPs and latency, and the one-off FLOPs and GPU time of each image se
 | Must | Controls 2A, 3C, 5A, 7A, 8C; calibration; accuracy per species; statistical practice |
 | Should | 1×k curve, run S, synthetic subsets, unknown-species detection |
 | If time allows | Forgetting benchmarks (cheap if full fine-tuning runs anyway); Indian Food as a contrast dataset |
+
+## 11. Continual learning: new direction (2026-12-14)
+
+**Why.** With the real images available, augmentation of the same size beats DataDream
+images in every pairing, mixed or in a helper (`results_vm2/final/`). Synthetic images
+need a setting where augmentation is impossible: the old training photos are gone. The
+question becomes: **when old photos can't be kept, what should be kept instead (a
+generator, a few photos, feature statistics, nothing), and should replay be mixed into
+training or kept apart in per-stage helpers?** Accuracy, compute and storage together.
+
+**Setting.** The 30 species arrive in two stages, January and June (15 each, random per
+split). After January, its photos are gone except what a method keeps. Test on all 30 species
+with no stage label (class-incremental). The DataDream LoRA is 19.4 MB; the 480 real photos
+are 29.3 MB (~61 KB each), so the generator costs as much storage as ~10 photos per species.
+
+**Hypothesis.** In MTIL (GIFT, LoRA-Loop, MoE-Adapter) the stages are different datasets,
+easy to tell apart, and generic images protect most knowledge, so replay-free methods do
+well. Within one fine-grained domain the stages look alike: replay-free routers should fail
+to pick the right stage, and that is where images of the old species should matter.
+
+**Step 1: frozen CLIP** (`pipelines/continual.py`, < 30 GPU-minutes; methods listed in its
+docstring). One head trained on January, then June plus what was kept: nothing, k real photos
+(1, 2, 5, 10), 1 photo + 200 augmented copies, feature statistics, a prototype classifier,
+DataDream images as labels (old only, old + new, most confident) or as distillation targets.
+Per-stage experts combined by: plain concatenation, an autoencoder router (MoE-Adapter's
+DDAS), a feature-statistics router, a router or score calibration trained on DataDream images
+of both stages, and the true stage (upper bound). Fixed steps, final weights (January's
+validation photos are gone too). Each kept memory counts for half the loss. Caveat: the LoRA
+has seen June's photos; a strict version needs a January-only LoRA (~8 GPU-hours).
+
+**Step 2, if step 1 shows a gap: fine-tuned CLIP** (~8 GPU-hours): the same memories, plus
+a weight penalty only and distillation on real photos of other FungiTastic species (GIFT
+found generic images protect most knowledge), 3 splits × 3 seeds.
+
+**Then:** more stages (5 × 6 species), a January-only LoRA, a memorisation check (nearest
+real image of each synthetic one), the storage curve, and CUB-200 with the standard
+few-shot class-incremental split to compare with Kim et al. (ICCVW 2025).
+
+**Closest work.** GIFT (CVPR 2025), LoRA-Loop (ICCVW 2025), MoE-Adapter (CVPR 2024): MTIL,
+plenty of data, no storage-matched or augmentation controls, no costs. Kim et al., "Can
+Synthetic Images Conquer Forgetting?" (ICCVW 2025): adapted generators help on CUB-200
+(+5.7 points) with a ResNet-18, but no augmentation control, no storage matching, no
+distillation or helpers, no costs. Also check CD-FSCIL (arXiv 2511.18516) and
+"Exemplar-Free Few-Shot Class-Incremental Learning with Frozen Statistics" (arXiv 2612.13285).
+
+**Frozen results so far (2026-12-14).** Feature statistics beat the generator at 2 and 5
+stages and across settings (`results/continual/overnight_summaries.txt`). An LDA-style
+classifier (species means + one shared covariance, shrinkage 0.5, not tuned) reaches 54.4 at
+2 and 5 stages, above keeping every old photo (50.6); it is order-invariant, so it never
+forgets (`results/continual/routers_summaries.txt`). This is a known baseline (streaming LDA,
+FeCAM, RanPAC, First Session Adaptation); the generative-replay papers don't compare with it.
+
+## 12. The real-versus-synthetic gap: fix or isolate (2026-12-14)
+
+Pitch: DREAM-style methods fix the synthetic-real gap; with a strong pretrained backbone and
+few real photos, is it better to avoid it, and what can isolation (a separate helper) do that
+fixing can't? Part 1 had mixing and the helper tied (2 = 3 = 51.3) and augmentation ahead
+(3C 52.2), so isolation's claim can't be accuracy; it has to be a property only it has.
+`pipelines/gap_experiments.py`, cached frozen-CLIP features, CPU:
+
+1. **Gap directions (run first).** Per-species real − synthetic mean; cosine between species,
+   leave-one-out cosine with the shared direction, share explained; references: split-half
+   reliability of one species' gap and random directions. Shared directions are what a single
+   correction (DREAM's centering, the leave-one-species-out idea) needs.
+2. **Fix versus isolate.** Part 1's probe (same training function and settings) with the synthetic
+   features centred, CORAL-matched or moved per species, against the helper. Predicted: little
+   change, since part 1 is symmetric (every species has both). Then the same centring on
+   continual replay, where old species have only synthetic images (asymmetric): the shift is
+   measured on the new species and applied to the old. Predicted: helps there. Even fixed,
+   replay must be compared with LDA (54.4) and statistics (48.5).
+3. **Per-species helper weights without validation photos.** The synthetic-only helper never
+   saw the real training photos, so its accuracy on them is a per-species trust score
+   (shrunk towards the mean). Compared with part 1's one validation-chosen weight; also its
+   Spearman correlation with each species' gain from the helper.
+
+Next, only if directions are shared: does the gap stay the same after fine-tuning (scenario 4's
+saved encoders against original CLIP; real − augmented as the control)?
