@@ -1,0 +1,6 @@
+a,b,b_fixes,b_breaks,both_wrong,oracle,agreement
+linear_real_synth,linear_real__helper_synth,304.6,306.2,2102.0,57.449392712550605,75.39271255060729
+finetune_real_synth,finetune_real__helper_synth,583.7,572.5,1757.5,64.42307692307693,56.1417004048583
+finetune_real__helper_synth,finetune_real_aug,663.9,407.0,1666.1,66.27327935222672,60.20040485829959
+zeroshot,linear_real,1890.6,240.8,2184.4,55.78137651821862,18.39271255060729
+linear_real,finetune_real,787.4,730.8,1637.8,66.84615384615384,45.61943319838057

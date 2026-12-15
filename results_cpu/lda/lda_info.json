@@ -1,0 +1,51 @@
+{
+  "seed": [
+    0,
+    1,
+    2,
+    3,
+    4
+  ],
+  "git_commit": "bb3eef41a04879f709137300277695620d317c44",
+  "git_uncommitted_changes": true,
+  "datadream_modified": false,
+  "datadream_commit": "a71515f159a49347977228d49339582eefa53498",
+  "splits_md5": "bc193a2e7e04ebe4898b0ea95f6e9984",
+  "extended_splits_md5": null,
+  "synthetic_dir": "data/synthetic",
+  "synthetic_md5": "1b5a7c91c5507296f817f5fd3311fa50",
+  "settings": {
+    "splits": "data/splits",
+    "synthetic_dir": "data/synthetic",
+    "augmented_dir": "data/augmented",
+    "results": "results_vm2/final",
+    "cache_dir": "outputs/quality",
+    "features": "outputs/quality/frozen_0761315da6f2.pt",
+    "out": "results/lda",
+    "device": "cpu",
+    "num_workers": 4,
+    "eval_batch_size": 64,
+    "seeds": 5,
+    "seed": [
+      0,
+      1,
+      2,
+      3,
+      4
+    ]
+  },
+  "shrinkage_chosen": 0.5,
+  "val_accuracy_by_shrinkage": {
+    "0.05": 0.4283333420753479,
+    "0.1": 0.44999998807907104,
+    "0.2": 0.47333332896232605,
+    "0.3": 0.4950000047683716,
+    "0.4": 0.5016666650772095,
+    "0.5": 0.503333330154419,
+    "0.6": 0.4933333396911621,
+    "0.7": 0.49166667461395264,
+    "0.8": 0.46833333373069763,
+    "0.9": 0.44333332777023315,
+    "0.95": 0.4166666567325592
+  }
+}

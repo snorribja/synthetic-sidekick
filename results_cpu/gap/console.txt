@@ -1,0 +1,41 @@
+Using cached features outputs/continual/features_998c00109866.pt
+Experiment 3, gap directions:
+  pairwise_cos_mean: 0.729
+  pairwise_cos_std: 0.077
+  loo_cos_mean: 0.848
+  loo_cos_min: 0.722
+  loo_cos_max: 0.932
+  share_explained_mean: 0.739
+  split_half_cos_mean: 0.899
+  random_abs_cos_mean: 0.035
+  shared_gap_norm: 0.255
+  species_gap_norm_mean: 0.297
+== part 1 setting, seed 0
+  rho, pval = spearmanr(trust.cpu().numpy(), gain)
+== part 1 setting, seed 1
+== part 1 setting, seed 2
+== part 1 setting, seed 3
+  rho, pval = spearmanr(trust.cpu().numpy(), gain)
+== part 1 setting, seed 4
+  rho, pval = spearmanr(trust.cpu().numpy(), gain)
+Experiments 1 and 2, part 1 setting (accuracy %):
+                     accuracy_mean  accuracy_std  macro_f1_mean  macro_f1_std  helper_weight
+method                                                                                      
+real_only                     51.3           0.2           46.9           0.2            NaN
+mix                           50.7           0.7           46.1           0.7            NaN
+mix_center                    51.1           0.3           46.3           0.2            NaN
+mix_coral                     51.0           0.7           46.4           0.6            NaN
+mix_species_shift             50.8           0.6           46.7           0.5            NaN
+helper                        51.5           0.4           47.0           0.2            0.1
+helper_trust_scaled           51.4           0.3           47.0           0.1            NaN
+helper_trust_free             51.4           0.2           46.8           0.1            NaN
+helper_center                 51.9           0.5           47.5           0.4            0.2
+Trust score vs per-species helper gain: Spearman 0.53 (seeds: 0.44, 0.62)
+Experiment 1, continual replay (accuracy %):
+                         accuracy_mean  accuracy_std  accuracy_old_mean  accuracy_old_std  accuracy_new_mean  accuracy_new_std  old_predicted_as_old_mean  old_predicted_as_old_std
+method                                                                                                                                                                             
+cl_synth_oldonly                  38.6           1.2               20.2               2.1               59.7               3.2                       25.5                       2.6
+cl_synth_oldonly_center           46.7           1.4               43.1               2.9               50.7               2.3                       67.9                       1.7
+cl_synth                          41.2           1.2               24.3               1.8               60.4               3.1                       31.2                       2.7
+cl_synth_center                   47.1           1.0               40.2               2.9               54.7               2.5                       61.0                       2.3
+Wrote results/gap/

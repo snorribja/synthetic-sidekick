@@ -35,6 +35,15 @@ DataDream (Kim et al., 2024). Main dataset: FungiTastic (Picek et al., 2025).
   - `synthetic_quality.py` — fidelity, diversity and memorization of the synthetic and augmented sets
     per species, against each species' gain. Features on GPU (cached), the rest CPU.
   - `temporal_shift.py` — drop from 2022 validation to 2023 test per configuration, from run files.
+  - `drift_correction.py` — continual test with fine-tuned CLIP: move the stale stored statistics by the drift
+    measured on DataDream images, new-stage photos (SDC) or one kept photo + augmentations; head and LDA; also
+    whether the real-synthetic gap survives fine-tuning. Saves the stage encoders in `outputs/drift/` (GPU).
+  - `lda_baselines.py` — LDA (species means + shared covariance) on part 1's split, with synthetic
+    spread or a helper (CPU). `synthetic_diversity.py` — augment the DataDream images: is diversity what they lack?
+  - `error_analysis.py` — who fixes which test photos (synthetic, augmentation, both), with a reseed noise floor;
+    `temporal_analysis.py` — seen vs unseen months (needs FungiTastic metadata); both from run files (CPU).
+  - `make_figures.py` — paper figures in `documents/figures/` from whatever results exist.
+  - `modal_app.py` (repo root) — runs these on Modal GPUs, data on the Modal volume `ss-data`.
   - `species_analysis.py` — which species gain from synthetic or augmented images, against their
     zero-shot, real-only and synthetic-only accuracy and their domain gap.
   - `synthetic_cost.py` — FLOPs of DataDream training and generation (run on the VM), written to `cost.json`

@@ -17,6 +17,11 @@ confident. This compares the helper with controls that soften the main model wit
                        shrunk towards its mean; trust_free = 0.5 x trust, no validation photos at all.
                        The weight is that of the species the main model predicts. As gap_experiments.py
                        experiment 2, but here also for the fine-tuned main model, where the helper helps.
+  main_ts_synthetic    main model temperature-scaled with T fitted on the DataDream images instead of
+                       the real validation photos
+  main_ts_synthetic_centred  the same after moving them by the shared real-synthetic shift
+  main_ts_train        T fitted on the training photos (seen in training: expected overconfident)
+                       None of these three needs real validation photos.
 
 Uniform blending and temperature scaling never change the predicted class, so they keep the main
 model's accuracy: if they match the helper's ECE, the helper's calibration gain is softening.
@@ -52,6 +57,7 @@ def parse_args(argv=None):
     p.add_argument("--augmented-dir", type=Path, default=Path("data/augmented"))
     p.add_argument("--results", type=Path, default=Path("results/final"), help="Run files of the final runs")
     p.add_argument("--cache-dir", type=Path, default=Path("outputs/quality"))
+    p.add_argument("--features", type=Path, default=None, help="A synthetic_quality.py cache file to use as is")
     p.add_argument("--out", type=Path, default=None, help="Default: <results>/calibration_controls*")
     p.add_argument("--settings", nargs="+", default=["linear", "finetune"], choices=["linear", "finetune"])
     p.add_argument("--seeds", type=int, nargs="*", default=None, help="Default: every seed with a run file")
@@ -113,8 +119,10 @@ def trust_score(helper_probs, y, n, shrink=16.0):
     return (hits + shrink * raw.mean()) / (counts + shrink)
 
 
-def controls(val, test, y_val, y_test, trust=None, trust_scale=0.5):
-    """val/test: dicts of probabilities 'main', 'synth', 'aug' (helper alone) and weights w_synth, w_aug."""
+def controls(val, test, y_val, y_test, trust=None, trust_scale=0.5, fit=None):
+    """val/test: dicts of probabilities 'main', 'synth', 'aug' (helper alone) and weights w_synth, w_aug.
+    fit: optional {name: (main model's probabilities, labels)} on sets other than the real validation
+    photos, each giving main_ts_<name>: temperature scaling with no real validation photos."""
     rows = {}
     k = val["main"].shape[1]
     w_s, w_a = val["w_synth"], val["w_aug"]
@@ -140,6 +148,10 @@ def controls(val, test, y_val, y_test, trust=None, trust_scale=0.5):
         add(f"helper_{name}_ts", None, scale(ct, t))
         rows[f"helper_{name}_ts"]["temperature"] = t
         rows[f"{name}_helper_alone"] = metrics(test[name], y_test)
+    for name, (p_fit, y_fit) in (fit or {}).items():
+        t_fit = fit_temperature(p_fit, y_fit)
+        add(f"main_ts_{name}", None, scale(test["main"], t_fit))
+        rows[f"main_ts_{name}"]["temperature"] = t_fit
     w = best_weight_by_accuracy(mv_ts, val["synth"], y_val)
     add("main_ts+helper_synth", None, common.combine(mt_ts, test["synth"], w))
     rows["main_ts+helper_synth"]["w"] = w
@@ -193,6 +205,17 @@ def probs_of(module, x):
     return module(x).softmax(-1)
 
 
+@torch.no_grad()
+def fit_sets(head, train, synthetic):
+    """The main model's probabilities on sets that need no real validation photos: the DataDream images,
+    the same moved by the shared real-synthetic shift (mean of the real training features minus mean
+    of the synthetic ones, then renormalised), and the training photos it was fitted on."""
+    (tx, ty), (sx, sy) = train, synthetic
+    centred = torch.nn.functional.normalize(sx + (tx.mean(0) - sx.mean(0)), dim=-1)
+    return {"synthetic": (probs_of(head, sx), sy), "synthetic_centred": (probs_of(head, centred), sy),
+            "train": (probs_of(head, tx), ty)}
+
+
 def linear_seed(seed, f, zeroshot, ref, args):
     a = run_args(ref["settings"], args)
     dev = args.device
@@ -214,6 +237,7 @@ def linear_seed(seed, f, zeroshot, ref, args):
         out[split] = {"main": probs_of(head, x), "synth": probs_of(helpers["synthetic"], x),
                       "aug": probs_of(helpers["augmented"], x)}
     out["trust"] = trust_score(probs_of(helpers["synthetic"], on["train"][0]), on["train"][1], n)
+    out["fit"] = fit_sets(head, on["train"], on["synthetic"])
     for name, key in (("synthetic", "w_synth"), ("augmented", "w_aug")):
         w, _ = common.choose_weight(head, helpers[name], on["val"])
         out["val"][key] = w
@@ -241,7 +265,7 @@ def finetune_seed(seed, classes, ref8, ref8c, args):
     with torch.no_grad():  # before the seed is reset, so the helpers' random draws match runner.py
         test = common.extract_features(clf, test_set, a)
         train = common.extract_features(clf, train_set, a)
-    helpers, val = {}, None
+    helpers, val, source_feats = {}, None, {}
     for name in ("synthetic", "augmented"):
         # runner.py: seed, val features (the loader draws a seed), helper init, helper data features, train.
         common.seed_everything(seed)
@@ -250,6 +274,7 @@ def finetune_seed(seed, classes, ref8, ref8c, args):
         helper = common.make_helper(clf.head.in_features, len(classes)).to(args.device)
         with torch.no_grad():
             source = common.extract_features(clf, sources[name], a)
+        source_feats[name] = source
         common.train_on_features(helper, [(source, a.synthetic_batch)], val, a.helper_steps, a.helper_lr, a, "helper")
         helper.requires_grad_(False)
         helpers[name] = helper.eval()
@@ -258,6 +283,7 @@ def finetune_seed(seed, classes, ref8, ref8c, args):
         out[split] = {"main": probs_of(clf.head, x), "synth": probs_of(helpers["synthetic"], x),
                       "aug": probs_of(helpers["augmented"], x)}
     out["trust"] = trust_score(probs_of(helpers["synthetic"], train[0]), train[1], len(classes))
+    out["fit"] = fit_sets(clf.head, train, source_feats["synthetic"])
     out["val"]["w_synth"], _ = common.choose_weight(clf.head, helpers["synthetic"], val)
     out["val"]["w_aug"], _ = common.choose_weight(clf.head, helpers["augmented"], val)
     # Reproduction check against the run files.
@@ -285,7 +311,7 @@ def main(argv=None):
         seeds = args.seeds if args.seeds is not None else sorted(
             int(p.stem.rsplit("seed", 1)[1]) for p in args.results.glob(f"{names[0]}_seed*.json"))
         if setting == "linear":
-            f = frozen_features(args)["features"]
+            f = (torch.load(args.features, weights_only=False) if args.features else frozen_features(args))["features"]
             model, _ = common.load_clip("cpu")
             zeroshot = common.zeroshot_head(model, classes, common.load_prompt(args.splits), "cpu")
             del model
@@ -296,7 +322,8 @@ def main(argv=None):
                 probs, y_val, y_test, check = linear_seed(seed, f, zeroshot, ref, args)
             else:
                 probs, y_val, y_test, check = finetune_seed(seed, classes, ref, ref_c, args)
-            for method, m in controls(probs["val"], probs["test"], y_val, y_test, probs["trust"]).items():
+            for method, m in controls(probs["val"], probs["test"], y_val, y_test, probs["trust"],
+                                        fit=probs.get("fit")).items():
                 rows.append({"setting": setting, "seed": seed, "method": method, **m})
             species.append(per_species(probs, y_test, probs["trust"], len(classes)).assign(setting=setting, seed=seed))
             checks.append({"setting": setting, "seed": seed, "w_synth": probs["val"]["w_synth"],

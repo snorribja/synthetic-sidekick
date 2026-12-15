@@ -1,0 +1,12 @@
+{
+  "pairwise_cos_mean": 0.7289705276489258,
+  "pairwise_cos_std": 0.0767378881573677,
+  "loo_cos_mean": 0.848132848739624,
+  "loo_cos_min": 0.7221921682357788,
+  "loo_cos_max": 0.9322885274887085,
+  "share_explained_mean": 0.7393700480461121,
+  "split_half_cos_mean": 0.8988526463508606,
+  "random_abs_cos_mean": 0.0354611799120903,
+  "shared_gap_norm": 0.2545713186264038,
+  "species_gap_norm_mean": 0.29652318358421326
+}
