@@ -308,8 +308,10 @@ rebuilt for a new kernel (dkms), and a full disk crashed one attempt, so `run_al
 back finished runs and `next_runs.sh` deletes saved fine-tuned models nothing reuses.
 
 Not done yet:
-1. 1K: `STEPS=extrareal STOP_VM=1 bash next_runs.sh` on the VM (~30 min), then commit
-   `data/splits_real*/` and copy `results/extrareal_*` into `results_vm2/`.
+1. (Done 2026-12-15) 1K: results in `results_vm2/extrareal_32` and `_64` (16→32→64 real per species:
+   50.9 → 56.9 → 61.4%), splits in `data/splits_real32/` and `real64/`. The GCP VM is deleted.
+   FungiTastic metadata of the 7,229 images used is in `data/metadata/metadata_30species.csv`
+   (for `temporal_analysis.py`; results in `results_cpu/temporal/`).
 2. Temperature scaling and reliability diagrams (4, 5, 8, 8C). Runs save only predicted
    labels, so this needs the runs redone with their probabilities saved (GPU).
 3. Further experiments: see `pipelines/README.md`, "Next experiments".

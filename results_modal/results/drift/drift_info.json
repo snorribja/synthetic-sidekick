@@ -1,0 +1,47 @@
+{
+  "seed": [
+    0,
+    1
+  ],
+  "git_commit": "2c2c6f04e34835d8180c675af415dd3fb4e9fb96",
+  "git_uncommitted_changes": false,
+  "datadream_modified": false,
+  "datadream_commit": null,
+  "splits_md5": "bc193a2e7e04ebe4898b0ea95f6e9984",
+  "extended_splits_md5": null,
+  "synthetic_dir": "data/synthetic",
+  "synthetic_md5": "7984a8f881694d475b727bf21bb00794",
+  "settings": {
+    "splits": "data/splits",
+    "synthetic_dir": "data/synthetic",
+    "augmented_dir": "data/augmented",
+    "lora": "/vol/lora/pytorch_lora_weights.safetensors",
+    "out": "results/drift",
+    "encoder_dir": "outputs/drift",
+    "no_save_encoders": false,
+    "device": "cuda",
+    "num_workers": 4,
+    "eval_batch_size": 128,
+    "splits_n": 3,
+    "seeds": 2,
+    "ft_steps": 400,
+    "ft_lr": 2e-05,
+    "ft_weight_decay": 0.1,
+    "batch": 32,
+    "head_steps": 1600,
+    "head_lr": 0.03,
+    "per_class": 200,
+    "kd_temperature": 2.0,
+    "memory_seed": 0,
+    "aug_copies": 200,
+    "sdc_sigma": 0.3,
+    "shrinkage": 0.5,
+    "stages": 2,
+    "seed": [
+      0,
+      1
+    ]
+  },
+  "lora_bytes": 19376048,
+  "ran_on": "modal"
+}

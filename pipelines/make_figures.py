@@ -166,8 +166,9 @@ def fig_sweeps(args):
 
 
 def fig_calibration(args):
-    files = [(name, args.modal / "run4" / f"calib_{name}" / "calibration_controls.csv") for name in ("finetune", "linear")]
-    files = [(n, p) for n, p in files if p.exists()]
+    files = [(name, first(*(args.modal / run / f"calib_{name}" / "calibration_controls.csv" for run in ("run5", "run4"))))
+             for name in ("finetune", "linear")]
+    files = [(n, p) for n, p in files if p is not None]
     if not files:
         raise FileNotFoundError("calibration_controls.csv")
     methods = ["main", "uniform_best", "helper_synth", "helper_aug", "main_ts", "main_ts_synthetic",
@@ -196,7 +197,7 @@ def fig_quality(args):
         ax.bar([names[c] for c in cols], vals, color=[SYN if c == "synthetic" else AUG if c == "augmented" else INK for c in cols])
         ax.set_title(title, fontsize=9)
         ax.tick_params(axis="x", labelsize=7, rotation=20)
-    div = first(args.results / "diversity" / "diversity_overview.csv")
+    div = first(args.results / "diversity" / "diversity_overview.csv", args.modal / "diversity" / "diversity_overview.csv")
     if div:
         d = pd.read_csv(div, index_col=0)
         print("   (diversity pools:", d.round(3).to_dict(), ")")
@@ -233,10 +234,12 @@ def fig_continual(args):
 
 
 def fig_drift(args):
-    path = args.results / "drift"
+    path = first(args.results / "drift", args.modal / "drift")
+    if path is None:
+        raise FileNotFoundError("drift_runs.csv")
     runs = pd.read_csv(path / "drift_runs.csv")
     est = pd.read_csv(path / "drift_estimates_summary.csv", index_col=0)
-    fig, axes = plt.subplots(1, 2, figsize=(9, 3))
+    fig, axes = plt.subplots(1, 2, figsize=(9.5, 3.4), layout="constrained")
     probes = ["stale", "sdc", "kept1_aug", "synth", "synth_direct", "oracle"]
     g = runs.groupby("method").accuracy.agg(["mean", "std"]) * 100
     x = np.arange(len(probes))
@@ -247,21 +250,22 @@ def fig_drift(args):
     for ref, ls in (("lda_frozen", "--"), ("ft_none", ":")):
         if ref in g.index:
             axes[0].axhline(g.loc[ref, "mean"], color=SYN if ref == "lda_frozen" else AUG, ls=ls, lw=1, label=ref)
-    axes[0].set_xticks(x, probes, rotation=20)
+    axes[0].set_xticks(x, probes, rotation=25, ha="right")
     axes[0].set_ylabel("Accuracy, all species (%)")
-    axes[0].legend(fontsize=7, frameon=False)
+    axes[0].set_ylim(0, 70)
+    axes[0].legend(fontsize=7, frameon=False, ncol=2, loc="upper left")
     axes[0].set_title("Correcting stored statistics after fine-tuning")
     e = est.reindex([p for p in probes if p in est.index])
     axes[1].bar(e.index, 1 - e.mean_error_vs_stale, color=[SYN if "synth" in p else INK for p in e.index])
     axes[1].set_ylabel("Share of the drift corrected\n(1 − error / stale error)")
-    axes[1].tick_params(axis="x", rotation=20)
+    axes[1].set_xticks(range(len(e)), e.index, rotation=25, ha="right")
     axes[1].set_title("How good each drift estimate is")
     return fig
 
 
 def fig_gap(args):
     d = json.loads((args.results / "gap" / "gap_directions.json").read_text())
-    stab = first(args.results / "drift" / "gap_stability.csv")
+    stab = first(args.results / "drift" / "gap_stability.csv", args.modal / "drift" / "gap_stability.csv")
     fig, axes = plt.subplots(1, 2 if stab else 1, figsize=(9 if stab else 4.5, 2.8), squeeze=False)
     ax = axes[0][0]
     items = [("split-half reliability", d["split_half_cos_mean"]), ("species vs others' mean", d["loo_cos_mean"]),

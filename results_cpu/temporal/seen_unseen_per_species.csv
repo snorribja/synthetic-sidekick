@@ -1,0 +1,91 @@
+attribute,label,species,test_photos,unseen_share,train_values,finetune_real,linear_real
+month,0,Agaricus augustus,242,2.479338842975207,7.0 8.0 9.0 10.0 11.0,0.5524793388429752,0.44958677685950416
+month,1,Agaricus bitorquis,86,3.488372093023256,6.0 7.0 8.0 9.0 10.0,0.677906976744186,0.4441860465116279
+month,2,Agaricus campestris,76,67.10526315789474,6.0 8.0 9.0 10.0,0.5407894736842105,0.5657894736842105
+month,3,Agaricus impudicus,150,32.0,9.0 10.0 11.0,0.35933333333333334,0.43066666666666664
+month,4,Agaricus sylvicola,141,29.78723404255319,9.0 10.0 11.0,0.40638297872340423,0.1702127659574468
+month,5,Amanita citrina,265,32.83018867924528,9.0 10.0,0.3362264150943396,0.45584905660377356
+month,6,Amanita fulva,342,0.8771929824561403,7.0 8.0 9.0 10.0,0.5769005847953217,0.5719298245614035
+month,7,Amanita muscaria,292,2.3972602739726026,8.0 9.0 10.0 11.0,0.7633561643835616,0.8239726027397261
+month,8,Amanita pantherina,161,75.77639751552795,9.0 10.0,0.6409937888198758,0.44720496894409933
+month,9,Amanita phalloides,275,16.727272727272727,8.0 9.0 10.0,0.37418181818181817,0.36072727272727273
+month,10,Amanita porphyria,141,43.262411347517734,9.0 10.0,0.4319148936170213,0.425531914893617
+month,11,Boletus edulis,487,23.203285420944557,8.0 9.0 10.0,0.5952772073921971,0.6004106776180699
+month,12,Clitocybe nebularis,330,10.606060606060606,10.0 11.0,0.5,0.543030303030303
+month,13,Mycena crocata,174,4.022988505747127,9.0 10.0 11.0,0.6902298850574713,0.7310344827586206
+month,14,Mycena epipterygia,132,9.090909090909092,9.0 10.0 11.0 12.0,0.6204545454545454,0.4803030303030303
+month,15,Mycena galericulata,265,10.943396226415095,1.0 6.0 9.0 10.0 11.0 12.0,0.29547169811320756,0.48
+month,16,Mycena galopus,72,12.5,9.0 10.0 11.0,0.19027777777777777,0.18333333333333332
+month,17,Mycena haematopus,180,7.222222222222221,8.0 9.0 10.0 11.0,0.8777777777777779,0.6933333333333334
+month,18,Mycena leptocephala,46,41.30434782608695,3.0 9.0 10.0,0.5434782608695652,0.6217391304347826
+month,19,Mycena vitilis,83,15.66265060240964,1.0 8.0 9.0 10.0 11.0 12.0,0.5240963855421688,0.47469879518072283
+month,20,Russula aeruginea,81,1.2345679012345678,7.0 8.0 9.0 10.0,0.29506172839506173,0.28641975308641976
+month,21,Russula chloroides,33,9.090909090909092,7.0 8.0 9.0 10.0,0.5424242424242424,0.4242424242424242
+month,22,Russula cyanoxantha,96,0.0,6.0 7.0 8.0 9.0 10.0 11.0,0.3125,0.25833333333333336
+month,23,Russula fellea,75,2.666666666666667,9.0 10.0 11.0,0.32933333333333337,0.39733333333333337
+month,24,Russula foetens,95,0.0,7.0 8.0 9.0 10.0,0.6778947368421052,0.4905263157894737
+month,25,Russula fragilis,53,22.641509433962266,9.0 10.0 11.0,0.47735849056603774,0.5169811320754717
+month,26,Russula ochroleuca,280,22.5,9.0 10.0 11.0,0.36928571428571433,0.44071428571428567
+month,27,Russula queletii,84,2.380952380952381,8.0 9.0 10.0 11.0,0.6190476190476191,0.6309523809523809
+month,28,Russula recondita,140,0.0,6.0 7.0 8.0 9.0 10.0 11.0,0.38071428571428567,0.49428571428571433
+month,29,Russula rosea,63,0.0,7.0 8.0 9.0 10.0,0.8396825396825397,0.653968253968254
+habitat,0,Agaricus augustus,242,14.46280991735537,Bog woodland Deciduous woodland Mixed woodland (with coniferous and deciduous trees) Thorny scrubland Unmanaged coniferous woodland coniferous woodland/plantation garden hedgerow natural grassland park/churchyard,0.5524793388429752,0.44958677685950416
+habitat,1,Agaricus bitorquis,86,20.930232558139537,Thorny scrubland garden hedgerow park/churchyard roadside,0.677906976744186,0.4441860465116279
+habitat,2,Agaricus campestris,76,32.89473684210527,hedgerow lawn meadow natural grassland park/churchyard roadside,0.5407894736842105,0.5657894736842105
+habitat,3,Agaricus impudicus,150,12.0,Deciduous woodland Mixed woodland (with coniferous and deciduous trees) Thorny scrubland Unmanaged coniferous woodland Unmanaged deciduous woodland coniferous woodland/plantation dune fertilized field in rotation garden hedgerow park/churchyard,0.35933333333333334,0.43066666666666664
+habitat,4,Agaricus sylvicola,141,22.69503546099291,Deciduous woodland Mixed woodland (with coniferous and deciduous trees) Unmanaged deciduous woodland coniferous woodland/plantation,0.40638297872340423,0.1702127659574468
+habitat,5,Amanita citrina,265,9.433962264150944,Deciduous woodland Mixed woodland (with coniferous and deciduous trees) Unmanaged coniferous woodland Unmanaged deciduous woodland coniferous woodland/plantation,0.3362264150943396,0.45584905660377356
+habitat,6,Amanita fulva,342,17.83625730994152,"Acidic oak woodland Deciduous woodland Forest bog Mixed woodland (with coniferous and deciduous trees) Unmanaged coniferous woodland Unmanaged deciduous woodland coniferous woodland/plantation wooded meadow, grazing forest",0.5769005847953217,0.5719298245614035
+habitat,7,Amanita muscaria,292,40.75342465753425,Mixed woodland (with coniferous and deciduous trees) Unmanaged coniferous woodland coniferous woodland/plantation hedgerow park/churchyard,0.7633561643835616,0.8239726027397261
+habitat,8,Amanita pantherina,161,22.981366459627328,Deciduous woodland Mixed woodland (with coniferous and deciduous trees) Unmanaged deciduous woodland park/churchyard roadside,0.6409937888198758,0.44720496894409933
+habitat,9,Amanita phalloides,275,29.454545454545457,Deciduous woodland Thorny scrubland Unmanaged deciduous woodland garden hedgerow lawn natural grassland park/churchyard,0.37418181818181817,0.36072727272727273
+habitat,10,Amanita porphyria,141,17.02127659574468,Mixed woodland (with coniferous and deciduous trees) bog coniferous woodland/plantation,0.4319148936170213,0.425531914893617
+habitat,11,Boletus edulis,487,18.275154004106774,Deciduous woodland Mixed woodland (with coniferous and deciduous trees) Unmanaged coniferous woodland Unmanaged deciduous woodland coniferous woodland/plantation hedgerow,0.5952772073921971,0.6004106776180699
+habitat,12,Clitocybe nebularis,330,13.333333333333334,"Acidic oak woodland Deciduous woodland Mixed woodland (with coniferous and deciduous trees) Unmanaged deciduous woodland coniferous woodland/plantation garden wooded meadow, grazing forest",0.5,0.543030303030303
+habitat,13,Mycena crocata,174,8.620689655172415,Deciduous woodland Mixed woodland (with coniferous and deciduous trees) Unmanaged deciduous woodland,0.6902298850574713,0.7310344827586206
+habitat,14,Mycena epipterygia,132,9.090909090909092,Bog woodland Mixed woodland (with coniferous and deciduous trees) Unmanaged coniferous woodland Unmanaged deciduous woodland coniferous woodland/plantation gravel or clay pit heath natural grassland,0.6204545454545454,0.4803030303030303
+habitat,15,Mycena galericulata,265,36.9811320754717,Bog woodland Deciduous woodland Mixed woodland (with coniferous and deciduous trees) Unmanaged deciduous woodland garden,0.29547169811320756,0.48
+habitat,16,Mycena galopus,72,15.277777777777779,Bog woodland Deciduous woodland Mixed woodland (with coniferous and deciduous trees) Unmanaged coniferous woodland Unmanaged deciduous woodland coniferous woodland/plantation natural grassland park/churchyard,0.19027777777777777,0.18333333333333332
+habitat,17,Mycena haematopus,180,24.444444444444443,Deciduous woodland Mixed woodland (with coniferous and deciduous trees) Unmanaged deciduous woodland coniferous woodland/plantation garden,0.8777777777777779,0.6933333333333334
+habitat,18,Mycena leptocephala,46,23.91304347826087,Deciduous woodland Mixed woodland (with coniferous and deciduous trees) Unmanaged coniferous woodland coniferous woodland/plantation natural grassland park/churchyard salt meadow,0.5434782608695652,0.6217391304347826
+habitat,19,Mycena vitilis,83,18.072289156626507,Bog woodland Deciduous woodland Mixed woodland (with coniferous and deciduous trees) Thorny scrubland Unmanaged deciduous woodland hedgerow natural grassland roadside,0.5240963855421688,0.47469879518072283
+habitat,20,Russula aeruginea,81,34.5679012345679,"Deciduous woodland Mixed woodland (with coniferous and deciduous trees) Unmanaged deciduous woodland coniferous woodland/plantation heath lawn roadside wooded meadow, grazing forest",0.29506172839506173,0.28641975308641976
+habitat,21,Russula chloroides,33,15.151515151515152,Deciduous woodland Mixed woodland (with coniferous and deciduous trees) Unmanaged deciduous woodland natural grassland park/churchyard roadside,0.5424242424242424,0.4242424242424242
+habitat,22,Russula cyanoxantha,96,29.166666666666668,Deciduous woodland Mixed woodland (with coniferous and deciduous trees) Unmanaged deciduous woodland,0.3125,0.25833333333333336
+habitat,23,Russula fellea,75,6.666666666666667,Deciduous woodland Mixed woodland (with coniferous and deciduous trees) Unmanaged deciduous woodland coniferous woodland/plantation park/churchyard,0.32933333333333337,0.39733333333333337
+habitat,24,Russula foetens,95,11.578947368421053,Deciduous woodland Mixed woodland (with coniferous and deciduous trees) Unmanaged coniferous woodland Unmanaged deciduous woodland garden park/churchyard,0.6778947368421052,0.4905263157894737
+habitat,25,Russula fragilis,53,32.075471698113205,Acidic oak woodland Deciduous woodland Mixed woodland (with coniferous and deciduous trees) Unmanaged deciduous woodland Willow scrubland coniferous woodland/plantation hedgerow natural grassland park/churchyard,0.47735849056603774,0.5169811320754717
+habitat,26,Russula ochroleuca,280,15.0,Deciduous woodland Mixed woodland (with coniferous and deciduous trees) Unmanaged deciduous woodland coniferous woodland/plantation garden,0.36928571428571433,0.44071428571428567
+habitat,27,Russula queletii,84,29.761904761904763,"Mixed woodland (with coniferous and deciduous trees) Unmanaged deciduous woodland coniferous woodland/plantation park/churchyard wooded meadow, grazing forest",0.6190476190476191,0.6309523809523809
+habitat,28,Russula recondita,140,17.142857142857142,Deciduous woodland Mixed woodland (with coniferous and deciduous trees) Unmanaged deciduous woodland hedgerow lawn natural grassland park/churchyard roadside,0.38071428571428567,0.49428571428571433
+habitat,29,Russula rosea,63,4.761904761904762,Deciduous woodland Mixed woodland (with coniferous and deciduous trees) Unmanaged deciduous woodland,0.8396825396825397,0.653968253968254
+substrate,0,Agaricus augustus,242,0.0,leaf or needle litter soil wood and roots of living trees,0.5524793388429752,0.44958677685950416
+substrate,1,Agaricus bitorquis,86,0.0,soil,0.677906976744186,0.4441860465116279
+substrate,2,Agaricus campestris,76,0.0,soil,0.5407894736842105,0.5657894736842105
+substrate,3,Agaricus impudicus,150,2.0,leaf or needle litter soil,0.35933333333333334,0.43066666666666664
+substrate,4,Agaricus sylvicola,141,2.8368794326241136,leaf or needle litter soil,0.40638297872340423,0.1702127659574468
+substrate,5,Amanita citrina,265,0.0,leaf or needle litter soil,0.3362264150943396,0.45584905660377356
+substrate,6,Amanita fulva,342,4.678362573099415,leaf or needle litter soil,0.5769005847953217,0.5719298245614035
+substrate,7,Amanita muscaria,292,4.10958904109589,leaf or needle litter soil,0.7633561643835616,0.8239726027397261
+substrate,8,Amanita pantherina,161,0.6211180124223602,soil,0.6409937888198758,0.44720496894409933
+substrate,9,Amanita phalloides,275,5.090909090909091,mosses soil,0.37418181818181817,0.36072727272727273
+substrate,10,Amanita porphyria,141,2.8368794326241136,soil,0.4319148936170213,0.425531914893617
+substrate,11,Boletus edulis,487,1.0266940451745379,dead wood (including bark) leaf or needle litter mosses soil wood and roots of living trees,0.5952772073921971,0.6004106776180699
+substrate,12,Clitocybe nebularis,330,3.939393939393939,dead wood (including bark) leaf or needle litter soil,0.5,0.543030303030303
+substrate,13,Mycena crocata,174,1.7241379310344827,dead wood (including bark) leaf or needle litter soil wood chips or mulch,0.6902298850574713,0.7310344827586206
+substrate,14,Mycena epipterygia,132,8.333333333333332,dead wood (including bark) leaf or needle litter soil wood and roots of living trees wood chips or mulch,0.6204545454545454,0.4803030303030303
+substrate,15,Mycena galericulata,265,20.754716981132077,bark of living trees dead wood (including bark),0.29547169811320756,0.48
+substrate,16,Mycena galopus,72,16.666666666666664,cones dead wood (including bark) leaf or needle litter soil,0.19027777777777777,0.18333333333333332
+substrate,17,Mycena haematopus,180,2.7777777777777777,dead wood (including bark),0.8777777777777779,0.6933333333333334
+substrate,18,Mycena leptocephala,46,4.3478260869565215,"dead stems of herbs, grass etc leaf or needle litter mosses soil wood chips or mulch",0.5434782608695652,0.6217391304347826
+substrate,19,Mycena vitilis,83,15.66265060240964,dead wood (including bark) soil wood chips or mulch,0.5240963855421688,0.47469879518072283
+substrate,20,Russula aeruginea,81,2.4691358024691357,soil wood and roots of living trees,0.29506172839506173,0.28641975308641976
+substrate,21,Russula chloroides,33,3.0303030303030303,soil,0.5424242424242424,0.4242424242424242
+substrate,22,Russula cyanoxantha,96,3.125,soil,0.3125,0.25833333333333336
+substrate,23,Russula fellea,75,0.0,leaf or needle litter soil,0.32933333333333337,0.39733333333333337
+substrate,24,Russula foetens,95,0.0,soil,0.6778947368421052,0.4905263157894737
+substrate,25,Russula fragilis,53,0.0,soil,0.47735849056603774,0.5169811320754717
+substrate,26,Russula ochroleuca,280,1.4285714285714286,leaf or needle litter soil,0.36928571428571433,0.44071428571428567
+substrate,27,Russula queletii,84,5.952380952380952,soil,0.6190476190476191,0.6309523809523809
+substrate,28,Russula recondita,140,2.142857142857143,soil,0.38071428571428567,0.49428571428571433
+substrate,29,Russula rosea,63,9.523809523809524,soil,0.8396825396825397,0.653968253968254

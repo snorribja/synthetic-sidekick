@@ -1,0 +1,41 @@
+{
+  "base_splits": "data/splits",
+  "base_splits_md5": "bc193a2e7e04ebe4898b0ea95f6e9984",
+  "shots": 32,
+  "seed": 0,
+  "images_per_class": {
+    "Agaricus augustus": 32,
+    "Agaricus bitorquis": 32,
+    "Agaricus campestris": 32,
+    "Agaricus impudicus": 32,
+    "Agaricus sylvicola": 32,
+    "Amanita citrina": 32,
+    "Amanita fulva": 32,
+    "Amanita muscaria": 32,
+    "Amanita pantherina": 32,
+    "Amanita phalloides": 32,
+    "Amanita porphyria": 32,
+    "Boletus edulis": 32,
+    "Clitocybe nebularis": 32,
+    "Mycena crocata": 32,
+    "Mycena epipterygia": 32,
+    "Mycena galericulata": 32,
+    "Mycena galopus": 32,
+    "Mycena haematopus": 32,
+    "Mycena leptocephala": 23,
+    "Mycena vitilis": 32,
+    "Russula aeruginea": 32,
+    "Russula chloroides": 32,
+    "Russula cyanoxantha": 32,
+    "Russula fellea": 32,
+    "Russula foetens": 32,
+    "Russula fragilis": 32,
+    "Russula ochroleuca": 32,
+    "Russula queletii": 32,
+    "Russula recondita": 32,
+    "Russula rosea": 32
+  },
+  "short_classes": {
+    "Mycena leptocephala": 23
+  }
+}

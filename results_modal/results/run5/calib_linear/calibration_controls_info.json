@@ -1,0 +1,29 @@
+{
+  "seed": null,
+  "git_commit": "2c2c6f04e34835d8180c675af415dd3fb4e9fb96",
+  "git_uncommitted_changes": false,
+  "datadream_modified": false,
+  "datadream_commit": null,
+  "splits_md5": "bc193a2e7e04ebe4898b0ea95f6e9984",
+  "extended_splits_md5": null,
+  "synthetic_dir": "data/synthetic",
+  "synthetic_md5": "7984a8f881694d475b727bf21bb00794",
+  "settings": {
+    "splits": "data/splits",
+    "synthetic_dir": "data/synthetic",
+    "augmented_dir": "data/augmented",
+    "results": "results_final",
+    "cache_dir": "outputs/quality",
+    "features": null,
+    "out": "results/run5/calib_linear",
+    "settings": [
+      "linear"
+    ],
+    "seeds": null,
+    "device": "cuda",
+    "num_workers": 4,
+    "eval_batch_size": 64,
+    "seed": null
+  },
+  "ran_on": "modal"
+}
