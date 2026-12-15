@@ -9,6 +9,7 @@ The volume mirrors what the scripts expect on the GCP VM (uploaded once from its
   /results/, /cache/               outputs and feature caches written by runs here
 
     modal run --detach modal_app.py --job helper_aug_synth --gpu L4
+    modal run --detach modal_app.py --job background --gpu L4
     modal run --detach modal_app.py --job continual_finetune --gpu A100
     modal run --detach modal_app.py --job quality_calibration --gpu L4
     modal run --detach modal_app.py --job drift --gpu A100
@@ -36,7 +37,7 @@ image = (
     modal.Image.debian_slim(python_version="3.13")
     .apt_install("git")
     .pip_install("torch==2.15.0", "torchvision==0.29.2", "pandas", "numpy", "scipy", "scikit-learn",
-                 "ftfy", "regex", "tqdm", "git+https://github.com/openai/CLIP.git@d05afc436d78f1c48dc0dbf8e5980a9d471f35f6")
+                 "ftfy", "regex", "tqdm", "transformers==5.27.1", "git+https://github.com/openai/CLIP.git@d05afc436d78f1c48dc0dbf8e5980a9d471f35f6")
     .add_local_dir(ROOT / "pipelines", "/root/ss/pipelines", ignore=["__pycache__"])
     .add_local_dir(ROOT / "data" / "splits", "/root/ss/data/splits")
     .add_local_dir(ROOT / "results_vm2" / "final", "/root/ss/results_final")  # run files of the final runs
@@ -49,6 +50,9 @@ FINAL_SETTINGS = ["--seeds", *"01234", "--finetune-seeds", *"0123456789",
                   "--linear-lr", "3e-2", "--linear-steps", "1600", "--helper-lr", "1e-2", "--helper-steps", "1050",
                   "--ft-lr", "2e-5", "--ft-steps", "850"]
 JOBS = {  # job -> steps of (module, output folder under results/, arguments); a failed step doesn't stop the next
+    "background": [  # real vs synthetic gap with the mushroom or its background masked out (CLIPSeg)
+        ("pipelines.background_test", "background",
+         FINAL + ["--out", "results/background", "--train-device", "cuda", "--num-workers", "8"])],
     "helper_aug_synth": [  # 3CS and 8CS; 8CS loads scenario 4's fine-tuned models from /checkpoints
         ("pipelines.run_all", "final_cs",
          ["--scenarios", "3CS", "8CS", *FINAL_SETTINGS, "--out-dir", "results/final_cs"])],
@@ -86,10 +90,11 @@ def run(job: str, args: list, commit: str, dirty: bool):
     _link("/vol/augmented", "/root/ss/data/augmented")
     _link("/vol/clip", "/root/ss/models/clip")
     _link("/vol/checkpoints", "/root/ss/outputs/checkpoints")
-    for d in ("results", "cache/quality", "cache/continual", "cache/drift"):
+    for d in ("results", "cache/quality", "cache/continual", "cache/drift", "cache/background"):
         Path("/vol", d).mkdir(parents=True, exist_ok=True)
     _link("/vol/cache/quality", "/root/ss/outputs/quality")
     _link("/vol/cache/continual", "/root/ss/outputs/continual")
+    _link("/vol/cache/background", "/root/ss/outputs/background")
     _link("/vol/cache/drift", "/root/ss/outputs/drift")  # drift_correction.py's saved encoders
     _link("/vol/results", "/root/ss/results")
 

@@ -46,6 +46,9 @@ DataDream (Kim et al., 2024). Main dataset: FungiTastic (Picek et al., 2025).
     per species): is it the gap or the content that limits the synthetic images? (CPU, cached features)
   - `make_figures.py` — paper figures in `documents/figures/` from whatever results exist.
   - `modal_app.py` (repo root) — runs these on Modal GPUs, data on the Modal volume `ss-data`.
+  - `background_test.py` — is the real-vs-synthetic gap in the background or the mushroom? CLIPSeg masks,
+    then d_A and linear probes on full / mushroom-only / background-only views, and mushroom size per set.
+    Modal job `background`. Writes `results/background/`.
   - `species_analysis.py` — which species gain from synthetic or augmented images, against their
     zero-shot, real-only and synthetic-only accuracy and their domain gap.
   - `synthetic_cost.py` — FLOPs of DataDream training and generation (run on the VM), written to `cost.json`
