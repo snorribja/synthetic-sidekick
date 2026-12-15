@@ -42,6 +42,8 @@ DataDream (Kim et al., 2024). Main dataset: FungiTastic (Picek et al., 2025).
     spread or a helper (CPU). `synthetic_diversity.py` — augment the DataDream images: is diversity what they lack?
   - `error_analysis.py` — who fixes which test photos (synthetic, augmentation, both), with a reseed noise floor;
     `temporal_analysis.py` — seen vs unseen months (needs FungiTastic metadata); both from run files (CPU).
+  - `centring_probe.py` — synthetic-only models after removing the real-synthetic shift (shared, CORAL,
+    per species): is it the gap or the content that limits the synthetic images? (CPU, cached features)
   - `make_figures.py` — paper figures in `documents/figures/` from whatever results exist.
   - `modal_app.py` (repo root) — runs these on Modal GPUs, data on the Modal volume `ss-data`.
   - `species_analysis.py` — which species gain from synthetic or augmented images, against their
