@@ -8,6 +8,7 @@ The volume mirrors what the scripts expect on the GCP VM (uploaded once from its
   /augmented/, /checkpoints/       data/augmented and scenario 4's saved models (outputs/checkpoints)
   /results/, /cache/               outputs and feature caches written by runs here
 
+    modal run --detach modal_app.py --job helper_aug_synth --gpu L4
     modal run --detach modal_app.py --job continual_finetune --gpu A100
     modal run --detach modal_app.py --job quality_calibration --gpu L4
     modal run --detach modal_app.py --job drift --gpu A100
@@ -43,7 +44,14 @@ image = (
 app = modal.App("synthetic-sidekick", image=image)
 
 FINAL = ["--results", "results_final"]
+# The final run's settings (next_runs.sh "final", results_vm2/lr_choice.txt)
+FINAL_SETTINGS = ["--seeds", *"01234", "--finetune-seeds", *"0123456789",
+                  "--linear-lr", "3e-2", "--linear-steps", "1600", "--helper-lr", "1e-2", "--helper-steps", "1050",
+                  "--ft-lr", "2e-5", "--ft-steps", "850"]
 JOBS = {  # job -> steps of (module, output folder under results/, arguments); a failed step doesn't stop the next
+    "helper_aug_synth": [  # 3CS and 8CS; 8CS loads scenario 4's fine-tuned models from /checkpoints
+        ("pipelines.run_all", "final_cs",
+         ["--scenarios", "3CS", "8CS", *FINAL_SETTINGS, "--out-dir", "results/final_cs"])],
     "continual_finetune": [
         ("pipelines.continual_finetune", "continual_ft", ["--lora", "/vol/lora/pytorch_lora_weights.safetensors"])],
     "quality_calibration": [
@@ -97,7 +105,8 @@ def run(job: str, args: list, commit: str, dirty: bool):
         print(f"[{time.strftime('%H:%M:%S')}] running:", " ".join(cmd), flush=True)
         codes.append(subprocess.run(cmd, cwd="/root/ss").returncode)
         print(f"[{time.strftime('%H:%M:%S')}] exit code {codes[-1]}", flush=True)
-        for info in Path("/root/ss/results", out_name).glob("*_info.json"):
+        out = Path("/root/ss/results", out_name)
+        for info in [*out.glob("*_info.json"), *out.glob("*_seed*.json")]:  # run_all writes <scenario>_seed<N>.json
             d = json.loads(info.read_text())
             d.update(git_commit=commit, git_uncommitted_changes=dirty, ran_on="modal")
             info.write_text(json.dumps(d, indent=2, default=str) + "\n")

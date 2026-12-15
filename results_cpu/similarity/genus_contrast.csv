@@ -1,0 +1,5 @@
+,same_genus,different_genus,within_minus_between
+real (held-out),0.28518775,-0.09584582,0.38103357
+real (training),0.22778383,-0.09677162,0.32455546
+DataDream,0.33380038,-0.11547597,0.44927633
+augmented,0.24428399,-0.10129091,0.34557492

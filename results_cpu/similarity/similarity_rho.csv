@@ -1,0 +1,4 @@
+,spearman_vs_real_heldout
+real (training),0.821346421027004
+DataDream,0.7243730838254825
+augmented,0.8197037045676208

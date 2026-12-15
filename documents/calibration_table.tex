@@ -1,0 +1,25 @@
+\begin{table}[t]
+\centering
+\small
+\begin{tabular}{llcc}
+\toprule
+& Scenario & Accuracy (\%) & ECE $\downarrow$ \\
+\midrule
+\multicolumn{4}{l}{\textit{Full fine-tuning}} \\
+4 & Real only & 51.5 & 0.145 $\pm$ 0.016 \\
+5 & + synthetic, mixed & 52.6 & 0.214 $\pm$ 0.014 \\
+8 & + synthetic, helper & 52.8 & \textbf{0.064} $\pm$ 0.010 \\
+5A & + augmented, mixed & 58.0 & 0.180 $\pm$ 0.005 \\
+8C & + augmented, helper & 54.5 & 0.134 $\pm$ 0.014 \\
+5AS & + augmented \& synthetic, mixed & 58.4 & 0.183 $\pm$ 0.014 \\
+8CS & + augmented \& synthetic, helper & 55.1 & 0.116 $\pm$ 0.019 \\
+\addlinespace
+\multicolumn{4}{l}{\textit{Zero-shot CLIP + helper}} \\
+6 & Helper on real & 50.4 & 0.164 $\pm$ 0.060 \\
+7 & Helper on real + synthetic & 50.5 & 0.256 $\pm$ 0.014 \\
+7A & Helper on real + augmented & 51.9 & \textbf{0.158} $\pm$ 0.066 \\
+\bottomrule
+\end{tabular}
+\caption{Test accuracy and expected calibration error (ECE, 15 bins; lower is better), mean $\pm$ standard deviation over seeds (10 for full fine-tuning, 5 for the zero-shot helper). The lowest ECE in each block is in bold. All linear-probe scenarios are well calibrated (ECE 0.016--0.047) and are omitted.}
+\label{tab:calibration}
+\end{table}
