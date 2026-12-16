@@ -18,11 +18,15 @@
 #   subsets   2, 3, 7 and S with 50 and 100 synthetic images per species (200 is in results/final)
 #                                                                            -> results/synth_per_class_<n>/
 #   extrareal control 1K with 32 and 64 real images per species             -> results/extrareal_<k>/
+#   seedcheck (not run by default) DataDream images with a different seed per species, 50 per
+#             species (~3 h), against images 0-49 of the original set: frozen-CLIP checks and the
+#             mushroom/background views                                    -> results/seed_check/
 #
 # About 7 hours in all on the L4, most of it the 10 seeds of full fine-tuning in "final".
 #
 # Options, as environment variables:
-#   STEPS        which steps to run, default all: "cost lr final gap weight subsets extrareal"
+#   STEPS        which steps to run, default all but seedcheck: "cost lr final gap weight subsets extrareal"
+#   SEED_IMAGES  images per species for seedcheck, default 50
 #   FT_SEEDS     seeds for full fine-tuning in "final", default "0 1 2 3 4 5 6 7 8 9"
 #   SEEDS        seeds for everything else, default "0 1 2 3 4"
 #   FINETUNE_SWEEPS=1  also run "weight" and "subsets" for full fine-tuning (5, 8), 3 seeds; ~2 h more
@@ -200,6 +204,22 @@ if want extrareal; then
     python -m pipelines.run_all --scenarios 1K --seeds $seeds --extended-splits "data/splits_real$k" \
       "${CHEAP[@]}" "${FT[@]}" --out-dir "results/extrareal_$k"
   done
+fi
+
+# ---------------------------------------------------------------- seedcheck
+if want seedcheck; then
+  n=${SEED_IMAGES:-50}
+  python -m pipelines.datadream_setup --dataset fungi  # adds the SEED_PER_CLASS option to generate.py
+  if [ -f data/synthetic_seedperclass/manifest.csv ]; then
+    log "seedcheck: data/synthetic_seedperclass already collected, not generating again"
+  else
+    log "seedcheck: generating $n images per species, one seed per species (~$((n * 30 * 15 / 2 / 3600)) h)"
+    SEED_PER_CLASS=1 IMAGES=$n bash datadream.sh generate
+    SEED_PER_CLASS=1 IMAGES=$n bash datadream.sh collect
+  fi
+  log "seedcheck: comparing with images 0-$((n - 1)) of data/synthetic"
+  python -m pipelines.seed_check --new-dir data/synthetic_seedperclass --per-class "$n" --views \
+    --train-device cuda --num-workers 4
 fi
 
 log "all done. Results under results/; copy them back with gcloud compute scp --recurse."

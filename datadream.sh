@@ -18,6 +18,11 @@
 #   PRECISION [no]: training precision, no (fp32, as in the authors' script) or bf16 (about 2x
 #   faster on an L4; frozen weights in bfloat16, the trained LoRA weights stay fp32)
 # SHOTS and SEED must match the prepare_splits.py --shots and --seed you used.
+#   SEED_PER_CLASS [unset]: set to 1 to seed class k with SEED + 1 + k in generate (DataDream seeds
+#   every class with SEED, so image i of every class starts from the same noise). Needs `setup`
+#   rerun once (it adds the option to generate.py). generate writes to a folder ending in
+#   _seedperclass and times itself as generate_seedperclass; collect copies to
+#   data/synthetic_seedperclass/. The original images and their records are not touched.
 set -eu
 cd "$(dirname "$0")"
 root=$(pwd)
@@ -27,6 +32,7 @@ seed=${SEED:-0}
 epochs=${EPOCHS:-200}
 images=${IMAGES:-200}
 precision=${PRECISION:-no}
+if [ "${SEED_PER_CLASS:-}" = 1 ]; then suffix=_seedperclass; export SEED_PER_CLASS; else suffix=""; unset SEED_PER_CLASS; fi
 lr=0.0001
 guidance=2.0
 steps=50
@@ -91,15 +97,16 @@ case "${1:-}" in
     ;;
   generate)
     cd DataDream/generate
-    timed generate python generate.py "${common[@]}" --mode=datadream --is_dataset_wise_model=True \
+    timed "generate$suffix" python generate.py "${common[@]}" --mode=datadream --is_dataset_wise_model=True \
       --n_set_split=1 --split_idx=0 --bs=10 "--seed=$seed" \
       "--datadream_lr=$lr" "--datadream_epoch=$epochs" "--n_img_per_class=$images" \
       "--guidance_scale=$guidance" "--num_inference_steps=$steps"
     ;;
   collect)
     # generate.py's output folder, built the same way generate.py builds it.
-    src="outputs/generated/$dataset/sd2.1/gs${guidance}_nis${steps}/shot${shots}_seed${seed}_template1_lr${lr}_ep${epochs}_dswise/train"
-    exec python -m pipelines.collect_synthetic --source "$src" ${OVERWRITE:+--overwrite} --settings \
+    src="outputs/generated/$dataset/sd2.1/gs${guidance}_nis${steps}/shot${shots}_seed${seed}_template1_lr${lr}_ep${epochs}_dswise$suffix/train"
+    exec python -m pipelines.collect_synthetic --source "$src" --dest "data/synthetic$suffix" ${OVERWRITE:+--overwrite} --settings \
+      "seed_per_class=${SEED_PER_CLASS:-0}" \
       "dataset=$dataset" "shots=$shots" "seed=$seed" "datadream_epochs=$epochs" "datadream_lr=$lr" \
       "images_per_class=$images" "guidance_scale=$guidance" "inference_steps=$steps" sd=sd2.1 \
       "train_precision=$precision"

@@ -16,3 +16,6 @@ data/augmented/*
 !data/augmented/manifest.csv
 !data/augmented/generation.json
 !data/augmented/cost.json
+data/synthetic_seedperclass/*
+!data/synthetic_seedperclass/manifest.csv
+!data/synthetic_seedperclass/generation.json

@@ -126,9 +126,10 @@ class Segmenter:
         proc = CLIPSegProcessor.from_pretrained(name)
         self.model = CLIPSegForImageSegmentation.from_pretrained(name).to(device).eval()
         tokens = proc.tokenizer([prompt], padding=True, return_tensors="pt").to(device)
-        with torch.no_grad():
-            self.cond = self.model.get_conditional_embeddings(batch_size=1, input_ids=tokens["input_ids"],
-                                                              attention_mask=tokens["attention_mask"])
+        with torch.no_grad():  # the text embedding CLIPSeg conditions on; a tensor before transformers 5
+            emb = self.model.clip.get_text_features(input_ids=tokens["input_ids"],
+                                                    attention_mask=tokens["attention_mask"])
+            self.cond = getattr(emb, "pooler_output", emb)
         ip = proc.image_processor
         self.mean = torch.tensor(ip.image_mean, device=device).view(1, 3, 1, 1)
         self.std = torch.tensor(ip.image_std, device=device).view(1, 3, 1, 1)

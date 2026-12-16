@@ -49,13 +49,17 @@ DataDream (Kim et al., 2024). Main dataset: FungiTastic (Picek et al., 2025).
   - `background_test.py` — is the real-vs-synthetic gap in the background or the mushroom? CLIPSeg masks,
     then d_A and linear probes on full / mushroom-only / background-only views, and mushroom size per set.
     Modal job `background`. Writes `results/background/`.
+  - `seed_check.py` — DataDream images with one seed per species against the original set (shared seed),
+    50 per species each: seed structure, diversity, species pairs, d_A, probes, and background_test views.
+    `STEPS=seedcheck bash next_runs.sh` on the VM generates the set and runs it. Writes `results/seed_check/`.
   - `species_analysis.py` — which species gain from synthetic or augmented images, against their
     zero-shot, real-only and synthetic-only accuracy and their domain gap.
   - `synthetic_cost.py` — FLOPs of DataDream training and generation (run on the VM), written to `cost.json`
     beside each image set. `costs.py` — `results/costs.csv`: each scenario's own cost plus its data's one-off cost.
 - `next_runs.sh` — runs the follow-up experiments on the VM (learning-rate pilot, final runs with
   10 fine-tuning seeds, domain gap, loss-weight sweep, synthetic subsets, 1K); see `pipelines/README.md`.
-- `datadream.sh` — install, download, setup, train, generate, collect, cost. train/generate save wall time,
+- `datadream.sh` — install, download, setup, train, generate, collect, cost. `SEED_PER_CLASS=1` seeds class k with
+  seed + 1 + k (DataDream seeds every class alike) and writes to `*_seedperclass` folders and `data/synthetic_seedperclass/`. train/generate save wall time,
   GPU and peak memory in `outputs/costs/`.
 - `DataDream/` — git submodule of github.com/ExplainableML/DataDream, pinned at `a71515f`.
   `datadream_setup.py` edits files inside it; those edits are generated, never commit them
@@ -252,6 +256,11 @@ inference FLOPs and latency per image, and the one-off FLOPs and GPU time of eac
   (plain SD 2.1: a second ~12-hour generation run; "is DataDream needed?" is left out of
   the paper), 4K (full fine-tuning at several real-data sizes × 3 seeds; 1K gives the
   curve cheaply). 16 scenarios remain; S and 1K are optional analysis runs.
+- **DataDream seeds every species with the same seed (found 2026-12-15).** `generate.py` calls `set_seed(seed)`
+  before each class, so with one LoRA for all species image i of every species starts from the same noise:
+  two species' images with one seed are as alike in CLIP as two images of one species (0.913 vs 0.918;
+  0.887 for other seeds). The 6,000 images are kept as generated (all results use them); `seed_check.py`
+  tests what changes with a seed per species.
 - **2AS, 3AS and 5AS added on 2026-12-12.** The first full run had augmentation beating the
   synthetic images in every matched pair, so the practical question became whether synthetic
   images add anything on top of augmentation. A model can now use "augmented" and

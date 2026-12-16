@@ -6,6 +6,13 @@ a {class}" (in two more files). This script adds our dataset to all four from
 data/splits, and writes the two local.yaml files. It is safe to rerun: earlier
 edits it made are replaced, not duplicated.
 
+It also lets generate.py seed each class differently. DataDream calls set_seed(seed) before
+every class, so image i of every class starts from the same noise; with one LoRA for all
+classes that gives near-identical layouts across species. With SEED_PER_CLASS=1 in the
+environment, class k is seeded with seed + 1 + k (never the original seed, so no class
+repeats the original images) and the images go to a folder ending in _seedperclass. Without
+it, generate.py behaves exactly as before.
+
     python -m pipelines.datadream_setup --dataset fungi
 
 Run it after prepare_splits.py and before `bash datadream.sh train`.
@@ -61,6 +68,29 @@ def register_word(path, dataset, word):
     path.write_text("".join(lines))
 
 
+SEED_EDITS = [  # (original line, line with the edit); each edit keeps the original behaviour by default
+    ('            mid2_dir += "_dswise"\n',
+     '            mid2_dir += "_dswise"\n'
+     '        if os.environ.get("SEED_PER_CLASS"):  # MARK\n'
+     '            mid2_dir += "_seedperclass"  # MARK\n'),
+    ("        set_seed(seed)\n",
+     '        set_seed(seed + 1 + iters.index(classname) if os.environ.get("SEED_PER_CLASS") else seed)  # MARK\n'),
+]
+
+
+def patch_seed_per_class(path):
+    """Apply SEED_EDITS to generate.py once (a rerun finds the edited lines and leaves them)."""
+    text = path.read_text()
+    for original, edited in SEED_EDITS:
+        edited = edited.replace("MARK", MARK)
+        if edited in text:
+            continue
+        if text.count(original) != 1:
+            raise SystemExit(f"Can't find the line to edit in {path}: {original.strip()!r}")
+        text = text.replace(original, edited)
+    path.write_text(text)
+
+
 def write_yaml(path, values):
     """Tiny YAML writer (JSON strings are valid YAML), so PyYAML is not needed here."""
     out = []
@@ -84,6 +114,7 @@ def main():
     register_classes(DD / "generate/util.py", args.dataset, classes)
     register_word(DD / "DataDream/datadream.py", args.dataset, word)
     register_word(DD / "generate/generate.py", args.dataset, word)
+    patch_seed_per_class(DD / "generate/generate.py")
 
     sd = {"sd2.1": args.sd_dir.resolve()}
     write_yaml(DD / "DataDream/local.yaml", {"fewshot_data_dir": {args.dataset: args.real_dir.resolve()}, "model_dir": sd})
