@@ -1,0 +1,46 @@
+{
+  "seed": [
+    0,
+    1,
+    2,
+    3,
+    4
+  ],
+  "git_commit": "02b2a39323a14d1d949d007cf83b3cfecb9852aa",
+  "git_uncommitted_changes": false,
+  "datadream_modified": false,
+  "datadream_commit": null,
+  "splits_md5": "bc193a2e7e04ebe4898b0ea95f6e9984",
+  "extended_splits_md5": null,
+  "synthetic_dir": "data/synthetic",
+  "synthetic_md5": "7984a8f881694d475b727bf21bb00794",
+  "settings": {
+    "splits": "data/splits",
+    "synthetic_dir": "data/synthetic",
+    "augmented_dir": "data/augmented",
+    "results": "results_final",
+    "cache_dir": "outputs/background",
+    "out": "results/background",
+    "segmenter": "CIDAS/clipseg-rd64-refined",
+    "seg_prompt": "a mushroom",
+    "threshold": 0.4,
+    "dilate": 15,
+    "size": 448,
+    "limit": null,
+    "device": "cuda",
+    "train_device": "cuda",
+    "num_workers": 8,
+    "eval_batch_size": 64,
+    "seeds": 5,
+    "folds": 5,
+    "grid_species": 6,
+    "seed": [
+      0,
+      1,
+      2,
+      3,
+      4
+    ]
+  },
+  "ran_on": "modal"
+}
