@@ -1,0 +1,43 @@
+{
+  "seed": [
+    0,
+    1,
+    2,
+    3,
+    4
+  ],
+  "git_commit": "8f39610dff0ffdfde8c9b1b88cb0e2601d681766",
+  "git_uncommitted_changes": false,
+  "datadream_modified": true,
+  "datadream_commit": "a71515f159a49347977228d49339582eefa53498",
+  "splits_md5": "bc193a2e7e04ebe4898b0ea95f6e9984",
+  "extended_splits_md5": null,
+  "synthetic_dir": "data/synthetic_seedperclass",
+  "synthetic_md5": "7f89a9f323fb91f8843574d36a668f0f",
+  "settings": {
+    "splits": "data/splits",
+    "old_dir": "data/synthetic",
+    "new_dir": "data/synthetic_seedperclass",
+    "augmented_dir": "data/augmented",
+    "per_class": 50,
+    "results": "results_vm2/final",
+    "cache_dir": "outputs/seed_check",
+    "out": "results/seed_check",
+    "views": true,
+    "device": "cuda",
+    "train_device": "cuda",
+    "num_workers": 4,
+    "eval_batch_size": 64,
+    "seeds": 5,
+    "folds": 5,
+    "seed": [
+      0,
+      1,
+      2,
+      3,
+      4
+    ]
+  },
+  "old_synthetic_dir": "data/synthetic",
+  "old_synthetic_md5": "7984a8f881694d475b727bf21bb00794"
+}
