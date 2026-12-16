@@ -18,8 +18,12 @@
 6 & Helper on real & 50.4 & 0.164 $\pm$ 0.060 \\
 7 & Helper on real + synthetic & 50.5 & 0.256 $\pm$ 0.014 \\
 7A & Helper on real + augmented & 51.9 & \textbf{0.158} $\pm$ 0.066 \\
+\addlinespace
+\multicolumn{4}{l}{\textit{Calibration controls on the real-only fine-tuned model (4)}} \\
+4 + uniform & Blended with a uniform prediction & 51.5 & 0.094 $\pm$ 0.009 \\
+4 + TS & Temperature-scaled & 51.5 & \textbf{0.046} $\pm$ 0.009 \\
 \bottomrule
 \end{tabular}
-\caption{Test accuracy and expected calibration error (ECE, 15 bins; lower is better), mean $\pm$ standard deviation over seeds (10 for full fine-tuning, 5 for the zero-shot helper). The lowest ECE in each block is in bold. All linear-probe scenarios are well calibrated (ECE 0.016--0.047) and are omitted.}
+\caption{Test accuracy and expected calibration error (ECE, 15 bins; lower is better), mean $\pm$ standard deviation over seeds (10 for full fine-tuning, 5 for the zero-shot helper). The lowest ECE in each block is in bold. Calibration controls: the real-only fine-tuned model blended with a uniform prediction over all species (blend weight fitted on validation), or temperature-scaled (one temperature fitted on validation); neither changes the predictions, so accuracy is unchanged. All linear-probe scenarios are well calibrated (ECE 0.016--0.047) and are omitted.}
 \label{tab:calibration}
 \end{table}

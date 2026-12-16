@@ -46,11 +46,28 @@ for i, (title, rows) in enumerate(BLOCKS):
             ece = f"\\textbf{{{r['test_ece_mean']:.3f}}} $\\pm$ {r['test_ece_std']:.3f}"
         tex.append(f"{label} & {text} & {r['test_accuracy_mean'] * 100:.1f} & {ece} \\\\")
 
-lin = m.loc[[l for l in LINEAR if l in m.index], "test_ece_mean"]
+# Calibration controls on the real-only fine-tuned model (calibration_controls.py, on Modal; ECE in %)
+ctrl = pd.read_csv(ROOT / "results_modal/run5/calib_finetune/calibration_controls.csv")
+ctrl = ctrl[ctrl["setting"] == "finetune"].set_index("method")
+assert abs(ctrl.loc["main", "ece_mean"] / 100 - m.loc["4", "test_ece_mean"]) < 1e-3, "controls not on model 4"
+CONTROLS = [("uniform_best", "4 + uniform", "Blended with a uniform prediction"),
+            ("main_ts", "4 + TS", "Temperature-scaled")]
+tex += [r"\addlinespace", r"\multicolumn{4}{l}{\textit{Calibration controls on the real-only fine-tuned model (4)}} \\"]
+best = min(ctrl.loc[k, "ece_mean"] for k, _, _ in CONTROLS)
+for key, label, text in CONTROLS:
+    r = ctrl.loc[key]
+    mean, sd = r["ece_mean"] / 100, r["ece_std"] / 100
+    ece = (f"\\textbf{{{mean:.3f}}}" if r["ece_mean"] == best else f"{mean:.3f}") + f" $\\pm$ {sd:.3f}"
+    tex.append(f"{label} & {text} & {r['accuracy_mean']:.1f} & {ece} \\\\")
+
+lin =m.loc[[l for l in LINEAR if l in m.index], "test_ece_mean"]
 tex += [r"\bottomrule", r"\end{tabular}",
         r"\caption{Test accuracy and expected calibration error (ECE, 15 bins; lower is better), "
         r"mean $\pm$ standard deviation over seeds (10 for full fine-tuning, 5 for the zero-shot helper). "
-        r"The lowest ECE in each block is in bold. All linear-probe scenarios are well calibrated "
+        r"The lowest ECE in each block is in bold. Calibration controls: the real-only fine-tuned model "
+        r"blended with a uniform prediction over all species (blend weight fitted on validation), or "
+        r"temperature-scaled (one temperature fitted on validation); neither changes the predictions, "
+        r"so accuracy is unchanged. All linear-probe scenarios are well calibrated "
         rf"(ECE {lin.min():.3f}--{lin.max():.3f}) and are omitted.}}",
         r"\label{tab:calibration}", r"\end{table}", ""]
 (ROOT / "documents/calibration_table.tex").write_text("\n".join(tex))

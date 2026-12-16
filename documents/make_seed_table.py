@@ -3,7 +3,8 @@
 For each pair, the difference is taken within each seed (scenario minus baseline, same seed), then
 averaged: mean ± std of the difference, how many seeds the scenario won, and a paired t-test p-value.
 
-    python documents/make_seed_table.py   ->  documents/seed_table.csv, .md and .tex
+    python documents/make_seed_table.py   ->  documents/seed_table.csv, .md and .tex (all comparisons)
+                                          and seed_table_main.md, .tex (main-text subset)
 
 The LaTeX table needs \\usepackage{booktabs}.
 """
@@ -67,17 +68,21 @@ def cell(r, m):
     return f"{r[f'{m}_diff']:+.2f} ± {r[f'{m}_std']:.2f} | {r[f'{m}_wins']}/{r['seeds']}{ties} | {p}"
 
 
-lines = ["Paired seed-by-seed differences (scenario − baseline, same seed), in points. "
-         "Wins = seeds where the scenario scored higher. p = paired t-test.", ""]
-for question, group in table.groupby("question", sort=False):
-    lines += [f"**{question}**", "",
-              "| Comparison | What changes | Accuracy diff | Wins | p | F1 diff | Wins | p |",
-              "|---|---|---|---|---|---|---|---|"]
-    lines += [f"| {r['comparison']} | {r['what']} | {cell(r, 'accuracy')} | {cell(r, 'F1')} |"
-              for _, r in group.iterrows()]
-    lines.append("")
-(ROOT / "documents/seed_table.md").write_text("\n".join(lines))
-print("\n".join(lines))
+def write_md(tbl, path):
+    lines = ["Paired seed-by-seed differences (scenario − baseline, same seed), in points. "
+             "Wins = seeds where the scenario scored higher. p = paired t-test.", ""]
+    for question, group in tbl.groupby("question", sort=False):
+        lines += [f"**{question}**", "",
+                  "| Comparison | What changes | Accuracy diff | Wins | p | F1 diff | Wins | p |",
+                  "|---|---|---|---|---|---|---|---|"]
+        lines += [f"| {r['comparison']} | {r['what']} | {cell(r, 'accuracy')} | {cell(r, 'F1')} |"
+                  for _, r in group.iterrows()]
+        lines.append("")
+    path.write_text("\n".join(lines))
+    print("\n".join(lines))
+
+
+write_md(table, ROOT / "documents/seed_table.md")
 
 
 # ---- LaTeX (booktabs); p < 0.05 in bold
@@ -96,27 +101,41 @@ def tex_cell(r, m):
     return f"{diff} $\\pm$ {r[f'{m}_std']:.2f} & {wins} & {ptxt}"
 
 
-tex = [r"\begin{table*}[t]", r"\centering", r"\small", r"\setlength{\tabcolsep}{4pt}",
-       r"\begin{tabular}{llrcrrcr}", r"\toprule",
-       r" & & \multicolumn{3}{c}{Accuracy (points)} & \multicolumn{3}{c}{Macro F1 ($\times$100)} \\",
-       r"\cmidrule(lr){3-5} \cmidrule(lr){6-8}",
-       r"Comparison & What changes & Difference & Wins & $p$ & Difference & Wins & $p$ \\", r"\midrule"]
-for i, (question, group) in enumerate(table.groupby("question", sort=False)):
-    if i:
-        tex.append(r"\addlinespace")
-    tex.append(rf"\multicolumn{{8}}{{l}}{{\textit{{{question}}}}} \\")
-    for _, r in group.iterrows():
-        comp = r["comparison"].replace("−", "$-$")
-        if r["accuracy_ties"] == r["seeds"] and r["F1_ties"] == r["seeds"]:  # 3AS: helper weight 0 every seed
-            tex.append(f"{comp} & {r['what']} & \\multicolumn{{6}}{{c}}{{\\textit{{identical in every seed "
-                       f"(helper weight chosen as 0)}}}} \\\\")
-            continue
-        tex.append(f"{comp} & {r['what']} & {tex_cell(r, 'accuracy')} & {tex_cell(r, 'F1')} \\\\")
-tex += [r"\bottomrule", r"\end{tabular}",
-        r"\caption{Paired seed-by-seed comparisons: the scenario minus its baseline within each seed, "
-        r"mean $\pm$ standard deviation over seeds (5 for linear-probe and zero-shot scenarios, 10 for full "
-        r"fine-tuning). Wins: seeds in which the scenario scored higher. $p$: paired $t$-test; "
-        r"bold if $p < 0.05$.}",
-        r"\label{tab:seed-comparisons}", r"\end{table*}", ""]
-(ROOT / "documents/seed_table.tex").write_text("\n".join(tex))
-print("wrote documents/seed_table.tex")
+def write_tex(tbl, path, caption, label):
+    tex = [r"\begin{table*}[t]", r"\centering", r"\small", r"\setlength{\tabcolsep}{4pt}",
+           r"\begin{tabular}{llrcrrcr}", r"\toprule",
+           r" & & \multicolumn{3}{c}{Accuracy (points)} & \multicolumn{3}{c}{Macro F1 ($\times$100)} \\",
+           r"\cmidrule(lr){3-5} \cmidrule(lr){6-8}",
+           r"Comparison & What changes & Difference & Wins & $p$ & Difference & Wins & $p$ \\", r"\midrule"]
+    for i, (question, group) in enumerate(tbl.groupby("question", sort=False)):
+        if i:
+            tex.append(r"\addlinespace")
+        tex.append(rf"\multicolumn{{8}}{{l}}{{\textit{{{question}}}}} \\")
+        for _, r in group.iterrows():
+            comp = r["comparison"].replace("−", "$-$")
+            if r["accuracy_ties"] == r["seeds"] and r["F1_ties"] == r["seeds"]:  # 3AS: helper weight 0 every seed
+                tex.append(f"{comp} & {r['what']} & \\multicolumn{{6}}{{c}}{{\\textit{{identical in every seed "
+                           f"(helper weight chosen as 0)}}}} \\\\")
+                continue
+            tex.append(f"{comp} & {r['what']} & {tex_cell(r, 'accuracy')} & {tex_cell(r, 'F1')} \\\\")
+    tex += [r"\bottomrule", r"\end{tabular}",
+            rf"\caption{{{caption}}}",
+            rf"\label{{{label}}}", r"\end{table*}", ""]
+    path.write_text("\n".join(tex))
+    print(f"wrote {path.relative_to(ROOT)}")
+
+
+CAPTION = (r"Paired seed-by-seed comparisons: the scenario minus its baseline within each seed, "
+           r"mean $\pm$ standard deviation over seeds (5 for linear-probe and zero-shot scenarios, 10 for full "
+           r"fine-tuning). Wins: seeds in which the scenario scored higher. $p$: paired $t$-test, uncorrected; "
+           r"bold if $p < 0.05$.")
+write_tex(table, ROOT / "documents/seed_table.tex", CAPTION, "tab:seed-comparisons")
+
+# ---- Main-text table: the central question and its augmentation control; the rest go in the appendix
+MAIN = ["2 − 1", "3 − 1", "5 − 4", "8 − 4", "3 − 2", "8 − 5", "2A − 2", "5A − 5"]
+main = table[table["comparison"].isin(MAIN)].copy()
+main["question"] = main["question"].replace({"Augmentation vs synthetic": "Synthetic vs augmented real images"})
+write_md(main, ROOT / "documents/seed_table_main.md")
+write_tex(main, ROOT / "documents/seed_table_main.tex",
+          CAPTION + r" All comparisons are in Appendix Table~\ref{tab:seed-comparisons}.", "tab:seed-main")
+

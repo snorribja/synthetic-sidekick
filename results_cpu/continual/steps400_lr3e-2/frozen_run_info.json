@@ -1,0 +1,50 @@
+{
+  "seed": [
+    0,
+    1,
+    2
+  ],
+  "git_commit": "ded25ecd6a3e879723b488902d043ad6b4dab172",
+  "git_uncommitted_changes": false,
+  "datadream_modified": true,
+  "datadream_commit": "a71515f159a49347977228d49339582eefa53498",
+  "splits_md5": "bc193a2e7e04ebe4898b0ea95f6e9984",
+  "extended_splits_md5": null,
+  "synthetic_dir": "data/synthetic",
+  "synthetic_md5": "7984a8f881694d475b727bf21bb00794",
+  "settings": {
+    "splits": "data/splits",
+    "synthetic_dir": "data/synthetic",
+    "lora": "outputs/datadream/fungi/shot16_seed0_tpl1/lr0.0001_epoch200/dataset-wise/pytorch_lora_weights.safetensors",
+    "out": "results/continual/steps400_lr3e-2",
+    "cache_dir": "outputs/continual",
+    "device": "cuda",
+    "num_workers": 4,
+    "eval_batch_size": 64,
+    "splits_n": 5,
+    "seeds": 3,
+    "steps": 400,
+    "lr": 0.03,
+    "weight_decay": 0.0001,
+    "batch": 32,
+    "router_steps": 500,
+    "memory_k": [
+      1,
+      2,
+      5,
+      10
+    ],
+    "per_class": 200,
+    "top_k": 50,
+    "kd_temperature": 2.0,
+    "memory_seed": 0,
+    "seed": [
+      0,
+      1,
+      2
+    ]
+  },
+  "features_cache": "outputs/continual/features_998c00109866.pt",
+  "lora_bytes": 19376048,
+  "n_classes": 30
+}

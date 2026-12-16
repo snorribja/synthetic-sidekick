@@ -1,0 +1,29 @@
+Using cached features outputs/continual/features_998c00109866.pt
+                       accuracy_mean  accuracy_std  accuracy_old_mean  accuracy_new_mean  stage_accuracy_mean  kept_MB
+method                                                                                                                
+experts_concat                  46.3           1.5               45.6               47.1                 67.6      0.0
+experts_router_oracle           60.3           0.9               59.9               61.0                100.0      0.0
+experts_router_stats            45.8           0.5               44.3               47.5                 69.8      0.1
+router_maxprob                  44.1           2.3               43.9               44.4                 63.0      0.0
+router_entropy                  44.6           2.4               44.3               45.1                 64.4      0.0
+router_mahalanobis              51.8           0.1               51.0               52.7                 77.5      1.1
+router_lda_species              54.4           0.0               53.5               55.6                 77.5      1.1
+router_stats_linear             39.0           2.9               37.5               40.7                 63.5      0.1
+calib_stats                     46.4           1.5               47.5               45.3                 67.7      0.1
+head_stats                      48.5           0.5               44.5               53.2                 73.0      0.1
+ensemble_head_concat            48.1           0.8               47.3               49.0                 70.4      0.1
+Wrote results/continual/routers_stages2/router_runs.csv and results/continual/routers_stages2/router_summary.csv
+Using cached features outputs/continual/features_998c00109866.pt
+                       accuracy_mean  accuracy_std  accuracy_old_mean  accuracy_new_mean  stage_accuracy_mean  kept_MB
+method                                                                                                                
+experts_concat                  37.8           1.6               39.4               31.6                 42.6      0.0
+experts_router_oracle           74.9           0.6               75.5               72.8                100.0      0.0
+experts_router_stats            41.7           0.6               41.4               42.5                 50.4      0.1
+router_maxprob                  35.0           1.3               36.5               29.9                 38.3      0.0
+router_entropy                  35.5           1.2               36.9               30.4                 38.9      0.0
+router_mahalanobis              52.8           0.2               52.6               53.3                 63.0      1.1
+router_lda_species              54.4           0.0               54.1               55.4                 63.0      1.1
+router_stats_linear             31.7           0.8               31.6               31.7                 41.0      0.1
+calib_stats                     38.2           1.5               39.0               35.4                 43.2      0.1
+head_stats                      45.5           0.8               42.0               58.6                 54.2      0.1
+ensemble_head_concat            44.2           0.6               43.1               48.5                 50.5      0.1
