@@ -1,0 +1,43 @@
+{
+  "created": "2026-12-12T08:54:24+00:00",
+  "method": "TrivialAugmentWide (torchvision defaults) after resizing the shorter side",
+  "settings": {
+    "per_class": 200,
+    "size": 256,
+    "seed": 0
+  },
+  "torchvision_version": "0.29.2+cu132",
+  "real_train_split_md5": "c8048b9ae2c8da3049decb6cefc129e4",
+  "images_per_class": {
+    "Agaricus augustus": 200,
+    "Agaricus bitorquis": 200,
+    "Agaricus campestris": 200,
+    "Agaricus impudicus": 200,
+    "Agaricus sylvicola": 200,
+    "Amanita citrina": 200,
+    "Amanita fulva": 200,
+    "Amanita muscaria": 200,
+    "Amanita pantherina": 200,
+    "Amanita phalloides": 200,
+    "Amanita porphyria": 200,
+    "Boletus edulis": 200,
+    "Clitocybe nebularis": 200,
+    "Mycena crocata": 200,
+    "Mycena epipterygia": 200,
+    "Mycena galericulata": 200,
+    "Mycena galopus": 200,
+    "Mycena haematopus": 200,
+    "Mycena leptocephala": 200,
+    "Mycena vitilis": 200,
+    "Russula aeruginea": 200,
+    "Russula chloroides": 200,
+    "Russula cyanoxantha": 200,
+    "Russula fellea": 200,
+    "Russula foetens": 200,
+    "Russula fragilis": 200,
+    "Russula ochroleuca": 200,
+    "Russula queletii": 200,
+    "Russula recondita": 200,
+    "Russula rosea": 200
+  }
+}

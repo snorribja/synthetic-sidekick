@@ -26,8 +26,12 @@ Paths written inside those files are as they were at the time (`results/...`, ol
 `run3_vm/` (GCP VM, 2026-12-16) holds the per-species-seed check (`pipelines.analysis.seed_check`);
 see its README.
 
-The home folder in the image paths of `data/splits*/*.csv`, `data/synthetic/cost.json` and the logs
-was renamed to `/home/user` after the runs. The `splits_md5` recorded in run files was computed
-before that change, so it no longer matches the committed split files; nothing else in them differs.
+The home folder in the image paths of `data/splits*/*.csv`, `data/augmented/manifest.csv`,
+`data/synthetic/cost.json` and the logs was renamed to `/home/user` after the runs, so the
+`splits_md5` and the augmented set's `synthetic_md5`/`augmented_md5` recorded in run files no longer
+match the committed files. Nothing else differs: with `/home/user` replaced by the original home
+folder (`/home/Avani`), the split files give the recorded `bc193a2e…` (and `train.csv` the
+`c8048b9a…` in both `generation.json` files) and the augmented manifest gives `3c7ea536…`.
+`data/synthetic/manifest.csv` has no such paths and matches its recorded `7984a8f8…` as committed.
 
 To bring back a Modal run: `modal volume get ss-data results/<name> results_archive/modal/`.

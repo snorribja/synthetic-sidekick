@@ -1,0 +1,14 @@
+{
+  "set": "augmented",
+  "flops_total": 0,
+  "gpu_seconds_total": 0,
+  "parts": {
+    "augmentation": {
+      "flops": 0,
+      "seconds": 12.7,
+      "device": "cpu",
+      "images": 6000
+    }
+  },
+  "note": "CPU image processing (PIL), not counted in FLOPs; seconds include reading and writing files"
+}
