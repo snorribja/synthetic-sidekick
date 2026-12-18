@@ -1,9 +1,9 @@
 # Experiment design: decisions and rationale
 
-This note records what we decided about the experiment design and why. The 8 original
-scenarios and the data pipeline are already implemented (see `CLAUDE.md` and
-`pipelines/README.md`). The controls and extra evaluations in sections 5–7 are
-**planned, not yet implemented**.
+This note records what we decided about the experiment design and why, written as the work
+went on. Everything in sections 5–7 was run except unknown-species detection and the forgetting
+benchmarks (section 7, items 3–4). Results are in `documents/experiments_summary.md`;
+the scenarios and how to run them are in `pipelines/README.md`.
 
 ## 1. Problem statement
 
@@ -50,7 +50,7 @@ and not the other, that shows when to use it.
 - `prepare_splits.py` picks the 16 from each species' 2022 training observations,
   taking one photo per observation in turn. With 16 or more observations, that gives 16
   different mushrooms rather than many photos of the same one.
-- **DataDream trains on exactly these 480 images** (`datadream.sh` passes
+- **DataDream trains on exactly these 480 images** (`scripts/datadream.sh` passes
   `--n_shot=16` and points DataDream at the linked images). It does not sample its own.
   The generator and the classifier see the same real data: no leakage and no unfair
   advantage.
@@ -147,7 +147,7 @@ win for scenario 3 or 8 could just come from having two models.
 scenario, and the base that 6 and 7 add a helper to.
 
 **Implementation (built).** Final-layer scenarios train on cached CLIP features, so
-augmentation can't be applied during training. `pipelines/make_augmented.py` saves a
+augmentation can't be applied during training. `pipelines/data/make_augmented.py` saves a
 fixed pool of augmented images instead: 200 per species (exactly the synthetic count;
 12–13 copies of each of the 16 real training images), `TrivialAugmentWide` with default
 settings after resizing the shorter side to 256, seed 0, with a manifest like the
@@ -161,15 +161,15 @@ the same real images. Per seed it is trained once, saved, and loaded by the othe
 each other only in the helper's data. Each run still reports the full cost of the
 fine-tuning, as if it ran alone. Full fine-tuning runs: 3 per seed (4, 5, 5A).
 
-## 6. Analysis runs (planned)
+## 6. Analysis runs
 
 | Run | Setup | Why |
 |---|---|---|
-| S (built) | final layer trained on synthetic only, tested on real | Measures how much real-world information the synthetic images contain. This is an analysis run; the baseline is still scenario 1. |
-| 1×k (built: `extend_real.py` + scenario 1K) | scenario 1 with 24, 32 and 48 real images per species | Accuracy vs real images, so results can be stated as "200 synthetic images ≈ X real images" |
+| S | final layer trained on synthetic only, tested on real | Measures how much real-world information the synthetic images contain. This is an analysis run; the baseline is still scenario 1. |
+| 1×k (`extend_real.py` + scenario 1K) | scenario 1 with 32 and 64 real images per species | Accuracy vs real images, so results can be stated as "200 synthetic images ≈ X real images" |
 | 2/3 × n | scenarios 2 and 3 with 50 and 100 synthetic images per species (subsets of the same set) | Whether more synthetic images keep helping. No new generation needed. |
 
-## 7. Evaluation beyond accuracy (planned)
+## 7. Evaluation beyond accuracy
 
 Already measured: test accuracy, macro F1, training FLOPs and time, peak GPU memory,
 inference FLOPs and latency, and the one-off FLOPs and GPU time of each image set
@@ -180,10 +180,10 @@ inference FLOPs and latency, and the one-off FLOPs and GPU time of each image se
    probabilities are matters.
 2. **Accuracy for each species**, grouped by how common the species is in the test set
    and by CLIP's zero-shot accuracy on it. Shows where synthetic data helps.
-3. **Unknown-species detection:** AUROC for telling our 30 species from 2023 images of
+3. **Unknown-species detection (not run):** AUROC for telling our 30 species from 2023 images of
    species we didn't choose, using maximum softmax probability. A fixed sample (e.g.
    2,000 images) goes in `data/splits/ood.csv`.
-4. **Forgetting (scenarios 4, 5, 8 only):** zero-shot accuracy of the fine-tuned image
+4. **Forgetting (scenarios 4, 5, 8 only; not run):** zero-shot accuracy of the fine-tuned image
    encoder with the original text encoder on Flowers102 and DTD, compared with original
    CLIP. Frozen-backbone scenarios can't forget. New question: does mixing synthetic
    data make forgetting worse or better?
@@ -219,7 +219,7 @@ inference FLOPs and latency, and the one-off FLOPs and GPU time of each image se
 ## 11. Continual learning: new direction (2026-12-14)
 
 **Why.** With the real images available, augmentation of the same size beats DataDream
-images in every pairing, mixed or in a helper (`results_vm2/final/`). Synthetic images
+images in every pairing, mixed or in a helper (`results_archive/run2_vm/final/`). Synthetic images
 need a setting where augmentation is impossible: the old training photos are gone. The
 question becomes: **when old photos can't be kept, what should be kept instead (a
 generator, a few photos, feature statistics, nothing), and should replay be mixed into
@@ -235,7 +235,7 @@ easy to tell apart, and generic images protect most knowledge, so replay-free me
 well. Within one fine-grained domain the stages look alike: replay-free routers should fail
 to pick the right stage, and that is where images of the old species should matter.
 
-**Step 1: frozen CLIP** (`pipelines/continual.py`, < 30 GPU-minutes; methods listed in its
+**Step 1: frozen CLIP** (`pipelines/continual/frozen.py`, < 30 GPU-minutes; methods listed in its
 docstring). One head trained on January, then June plus what was kept: nothing, k real photos
 (1, 2, 5, 10), 1 photo + 200 augmented copies, feature statistics, a prototype classifier,
 DataDream images as labels (old only, old + new, most confident) or as distillation targets.
@@ -273,7 +273,7 @@ Pitch: DREAM-style methods fix the synthetic-real gap; with a strong pretrained 
 few real photos, is it better to avoid it, and what can isolation (a separate helper) do that
 fixing can't? Part 1 had mixing and the helper tied (2 = 3 = 51.3) and augmentation ahead
 (3C 52.2), so isolation's claim can't be accuracy; it has to be a property only it has.
-`pipelines/gap_experiments.py`, cached frozen-CLIP features, CPU:
+`pipelines/analysis/gap_experiments.py`, cached frozen-CLIP features, CPU:
 
 1. **Gap directions (run first).** Per-species real − synthetic mean; cosine between species,
    leave-one-out cosine with the shared direction, share explained; references: split-half

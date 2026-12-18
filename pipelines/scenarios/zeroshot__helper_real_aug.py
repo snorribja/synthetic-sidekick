@@ -1,6 +1,6 @@
 """Control 7A: as zeroshot__helper_real_synth, with augmented real images in place of synthetic.
 
-Does synthetic data help the zero-shot helper more than augmentation? Needs data/augmented (python -m pipelines.make_augmented).
+Does synthetic data help the zero-shot helper more than augmentation? Needs data/augmented (python -m pipelines.data.make_augmented).
 """
 from pipelines.runner import Scenario, main
 

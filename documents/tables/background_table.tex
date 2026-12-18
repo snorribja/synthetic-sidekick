@@ -1,0 +1,18 @@
+\begin{table}[t]
+\centering
+\small
+\begin{tabular}{lccc}
+\toprule
+Training data & Full image & Mushroom only & Background only \\
+\midrule
+Real only                  & 51.1 & 36.4 & 20.0 \\
+Real + synthetic, mixed    & 51.3 \;(+0.2) & \textbf{39.8} \;(+3.4) & 22.0 \;(+2.1) \\
+Real + augmented, mixed    & \textbf{52.5} \;(+1.4) & 38.8 \;(+2.4) & 21.9 \;(+1.9) \\
+\midrule
+Synthetic only             & 37.3 & 28.0 & 13.4 \\
+Augmented only             & 51.3 & 38.2 & 22.3 \\
+\bottomrule
+\end{tabular}
+\caption{Test accuracy (\%) of linear probes on frozen CLIP ViT-B/16 features of full images, of the mushroom alone (background masked out with CLIPSeg, then cropped to the mushroom) and of the background alone (mushroom masked out), mean over 5 seeds (standard deviations $\leq$ 1.1). Each probe is trained and tested on the same view. In brackets: gain over real only. On full images, mixing in synthetic images barely helps; on the mushroom alone, it helps more than augmentation.}
+\label{tab:background}
+\end{table}

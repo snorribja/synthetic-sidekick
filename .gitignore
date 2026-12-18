@@ -19,3 +19,5 @@ data/augmented/*
 data/synthetic_seedperclass/*
 !data/synthetic_seedperclass/manifest.csv
 !data/synthetic_seedperclass/generation.json
+.DS_Store
+CLAUDE.md

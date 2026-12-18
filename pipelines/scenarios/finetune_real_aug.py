@@ -1,6 +1,6 @@
 """Control 5A: as finetune_real_synth, with augmented real images in place of synthetic.
 
-The same question as linear_real_aug, with full fine-tuning. Needs data/augmented (python -m pipelines.make_augmented).
+The same question as linear_real_aug, with full fine-tuning. Needs data/augmented (python -m pipelines.data.make_augmented).
 """
 from pipelines.runner import Scenario, main
 

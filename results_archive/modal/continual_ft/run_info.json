@@ -1,0 +1,9 @@
+{
+  "git_commit": "bb3eef41a04879f709137300277695620d317c44",
+  "git_uncommitted_changes": false,
+  "ran_on": "modal",
+  "modal_app": "ap-AYLz649nEqdfjlfO4i8SeE",
+  "gpu": "A100",
+  "date": "2026-12-15",
+  "note": "Written by hand: the script stopped at its last line (provenance needs a DataDream folder, absent on Modal); all CSVs were written before that."
+}

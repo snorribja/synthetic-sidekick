@@ -1,0 +1,44 @@
+\begin{table}[t]
+\centering
+\small
+\begin{tabular}{lccc}
+\toprule
+Species & Real (test) & Synthetic & Augmented \\
+\midrule
+\textit{Russula recondita} & 0.77 & 0.68 & 1.41 \\
+\textit{Boletus edulis} & 0.96 & 0.70 & 1.43 \\
+\textit{Agaricus campestris} & 0.81 & 0.74 & 1.26 \\
+\textit{Russula foetens} & 0.74 & 0.76 & 1.27 \\
+\textit{Agaricus bitorquis} & 0.87 & 0.78 & 1.43 \\
+\textit{Clitocybe nebularis} & 0.86 & 0.78 & 1.50 \\
+\textit{Agaricus sylvicola} & 0.80 & 0.79 & 1.30 \\
+\textit{Amanita phalloides} & 0.86 & 0.82 & 1.40 \\
+\textit{Mycena crocata} & 0.67 & 0.83 & 1.01 \\
+\textit{Amanita muscaria} & 0.80 & 0.84 & 1.31 \\
+\textit{Russula fragilis} & 0.96 & 0.86 & 1.22 \\
+\textit{Mycena vitilis} & 0.91 & 0.93 & 1.30 \\
+\textit{Russula fellea} & 0.95 & 0.97 & 1.63 \\
+\textit{Russula aeruginea} & 1.21 & 0.97 & 1.96 \\
+\textit{Agaricus augustus} & 0.97 & 0.98 & 1.50 \\
+\textit{Mycena haematopus} & 0.97 & 1.00 & 1.44 \\
+\textit{Russula cyanoxantha} & 0.92 & 1.01 & 1.43 \\
+\textit{Russula rosea} & 0.74 & 1.01 & 1.34 \\
+\textit{Amanita pantherina} & 0.88 & 1.03 & 1.53 \\
+\textit{Amanita porphyria} & 1.05 & 1.06 & 1.70 \\
+\textit{Amanita citrina} & 1.26 & 1.08 & 2.06 \\
+\textit{Russula chloroides} & 1.36 & 1.09 & 1.53 \\
+\textit{Russula queletii} & 0.97 & 1.16 & 1.84 \\
+\textit{Russula ochroleuca} & 1.09 & 1.19 & 1.76 \\
+\textit{Mycena galopus} & 1.11 & 1.20 & 1.53 \\
+\textit{Agaricus impudicus} & 1.27 & 1.25 & 1.68 \\
+\textit{Amanita fulva} & 1.10 & 1.29 & 1.94 \\
+\textit{Mycena epipterygia} & 1.02 & 1.33 & 1.65 \\
+\textit{Mycena galericulata} & 1.17 & 1.45 & 2.00 \\
+\textit{Mycena leptocephala} & 1.55 & 1.81 & 2.06 \\
+\midrule
+Mean & 0.99 & 1.01 & 1.55 \\
+\bottomrule
+\end{tabular}
+\caption{Fidelity ratio per species: the mean cosine distance of a set's images to the centroid of the species' 16 real training images, in the feature space of the pretrained CLIP ViT-B/16 encoder, divided by the same mean distance for the species' 2022 validation images (1 = as close to the species as a new real photo; above 1 = further away). Real (test): the species' 2023 test photos, for reference. Species are sorted by the synthetic set's ratio.}
+\label{tab:fidelity}
+\end{table}

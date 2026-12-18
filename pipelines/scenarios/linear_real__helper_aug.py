@@ -1,6 +1,6 @@
 """Control 3C: as linear_real__helper_synth, with the helper trained on augmented real images.
 
-Does a synthetic helper beat an ordinary second head trained on augmented real images? Needs data/augmented (python -m pipelines.make_augmented).
+Does a synthetic helper beat an ordinary second head trained on augmented real images? Needs data/augmented (python -m pipelines.data.make_augmented).
 """
 from pipelines.runner import Scenario, main
 

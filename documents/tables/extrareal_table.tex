@@ -1,0 +1,19 @@
+\begin{table}[t]
+\centering
+\small
+\begin{tabular}{llcc}
+\toprule
+& Training data per species & Accuracy (\%) & Macro F1 (\%) \\
+\midrule
+1  & 16 real                         & 50.9 $\pm$ 0.7 & 46.6 $\pm$ 0.5 \\
+2  & 16 real + 200 synthetic, mixed  & 51.3 $\pm$ 0.4 & 46.8 $\pm$ 0.4 \\
+3  & 16 real + 200 synthetic, helper & 51.3 $\pm$ 0.8 & 46.8 $\pm$ 0.7 \\
+2A & 16 real + 200 augmented, mixed  & 52.8 $\pm$ 0.2 & 48.9 $\pm$ 0.4 \\
+\addlinespace
+1K & 32 real                         & 56.9 $\pm$ 0.2 & 52.2 $\pm$ 0.1 \\
+1K & 64 real                         & \textbf{61.4} $\pm$ 0.1 & \textbf{55.2} $\pm$ 0.2 \\
+\bottomrule
+\end{tabular}
+\caption{Linear probing with more real images instead of synthetic or augmented ones: test accuracy and macro F1, mean $\pm$ standard deviation over 5 seeds. The 32- and 64-image training sets keep the original 16 images per species and the same species, validation and test sets; DataDream is still trained on the original 16. Doubling the real images gains 6.0 points, against 0.4 for 200 synthetic images per species.}
+\label{tab:extrareal}
+\end{table}

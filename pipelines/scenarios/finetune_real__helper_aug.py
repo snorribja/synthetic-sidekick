@@ -1,6 +1,6 @@
 """Control 8C: as finetune_real__helper_synth, with the helper trained on augmented real images.
 
-The same question as linear_real__helper_aug, with full fine-tuning. Reuses the fine-tuned main model of finetune_real (same seed and settings) if it was saved. Needs data/augmented (python -m pipelines.make_augmented).
+The same question as linear_real__helper_aug, with full fine-tuning. Reuses the fine-tuned main model of finetune_real (same seed and settings) if it was saved. Needs data/augmented (python -m pipelines.data.make_augmented).
 """
 from pipelines.runner import Scenario, main
 

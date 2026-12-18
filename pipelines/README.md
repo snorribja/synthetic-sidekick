@@ -75,7 +75,7 @@ Run all commands from the repository root.
      and 2023 observations go to test. Photos from one observation stay together.
 
      ```bash
-     python -m pipelines.prepare_splits \
+     python -m pipelines.data.prepare_splits \
          --metadata <FungiTastic-Mini-Train.csv> <FungiTastic-Mini-Val.csv> <FungiTastic-Mini-Test.csv> \
          --image-root <val image folder> <test image folder> \
          --max-classes 30 --shots 16 --max-val-per-class 20
@@ -92,7 +92,7 @@ Run all commands from the repository root.
      end up in training.
 
      ```bash
-     python -m pipelines.prepare_splits --image-folder <path>/Images --max-classes 30 --shots 16
+     python -m pipelines.data.prepare_splits --image-folder <path>/Images --max-classes 30 --shots 16
      ```
 
    With `--shots 16`, the training split is exactly 16 images per class, taken from as
@@ -102,22 +102,22 @@ Run all commands from the repository root.
    in DataDream's own format, `a fungus photo of a {}` (or `a food photo of a {}`; set the
    word with `--domain`). Commit `data/splits/`: it records exactly which real images were used.
 
-2. **Synthetic images** (on the GPU machine; see `CLAUDE.md` for access). From the repo root:
+2. **Synthetic images** (on a GPU machine; see `documents/vm_guide.md`). From the repo root:
 
    ```bash
    git submodule update --init      # the DataDream code
-   bash datadream.sh install        # its Python packages
-   bash datadream.sh download       # CLIP and Stable Diffusion 2.1 weights
-   bash datadream.sh setup          # register data/splits with DataDream
-   bash datadream.sh train          # one LoRA for the whole dataset, 200 epochs
-   bash datadream.sh generate       # 200 images per class
-   bash datadream.sh collect        # copy to data/synthetic/<class>/
+   bash scripts/datadream.sh install        # its Python packages
+   bash scripts/datadream.sh download       # CLIP and Stable Diffusion 2.1 weights
+   bash scripts/datadream.sh setup          # register data/splits with DataDream
+   bash scripts/datadream.sh train          # one LoRA for the whole dataset, 200 epochs
+   bash scripts/datadream.sh generate       # 200 images per class
+   bash scripts/datadream.sh collect        # copy to data/synthetic/<class>/
    ```
 
    `collect` also writes `data/synthetic/manifest.csv` (each image's class and prompt)
    and `data/synthetic/generation.json` (settings, DataDream commit, and a fingerprint of
    the real training split). Commit both. Settings such as `IMAGES=100` or `EPOCHS=100`
-   are environment variables; see the top of `datadream.sh`.
+   are environment variables; see the top of `scripts/datadream.sh`.
 
 3. **Pilot: choose the training lengths.** Run each scenario once with generous step
    budgets and record validation accuracy every 50 steps:
@@ -152,8 +152,8 @@ Run all commands from the repository root.
 5. **Extra data for the controls.**
 
    ```bash
-   python -m pipelines.make_augmented     # 2A, 5A, 7A, 3C, 8C -> data/augmented/ (CPU, minutes)
-   python -m pipelines.extend_real --shots 64 --out data/splits_real64 \
+   python -m pipelines.data.make_augmented     # 2A, 5A, 7A, 3C, 8C -> data/augmented/ (CPU, minutes)
+   python -m pipelines.data.extend_real --shots 64 --out data/splits_real64 \
        --metadata <the same CSVs as step 1> --image-root <the same folders>
    ```
 
@@ -172,7 +172,7 @@ Run all commands from the repository root.
    code first, then on the VM, in tmux:
 
    ```bash
-   STOP_VM=1 bash next_runs.sh 2>&1 | tee -a ~/next_runs.log
+   STOP_VM=1 bash scripts/next_runs.sh 2>&1 | tee -a ~/next_runs.log
    ```
 
    It runs every step of "Next experiments" in order, each into its own folder under
@@ -239,11 +239,11 @@ Run all commands from the repository root.
   `results/summary_mean_std.csv` (mean, std and number of seeds per scenario) and
   `results/costs.csv`: per scenario, its own training cost (FLOPs, time, memory), its
   inference cost, and the one-off cost of the image set it uses (from that set's
-  `cost.json`; `bash datadream.sh cost` writes the DataDream one,
+  `cost.json`; `bash scripts/datadream.sh cost` writes the DataDream one,
   `make_augmented.py` the augmented one). Rerun `python -m pipelines.costs` after adding a
   `cost.json` to refresh the table without rerunning anything. It also writes
   `results/per_species.csv`: test accuracy per species and scenario, mean over seeds.
-- **Domain gap** (`python -m pipelines.domain_gap`). For the synthetic and augmented sets, a
+- **Domain gap** (`python -m pipelines.analysis.domain_gap`). For the synthetic and augmented sets, a
   logistic regression on frozen CLIP features learns to tell their images from the real ones
   (train + val), overall and per species. Its balanced 5-fold error ε gives the proxy
   A-distance `d_A = 2(1 − 2ε)` (0: can't be told apart; 2: always can). With per-species
@@ -259,12 +259,12 @@ All the shared code is in `common.py`, `runner.py` defines the scenario flow, an
 
 ### Second run (2026-12-13): the current results
 
-`next_runs.sh` (code at `ded25ec`): every scenario again with the final layer at lr 3e-2 for
+`scripts/next_runs.sh` (code at `ded25ec`): every scenario again with the final layer at lr 3e-2 for
 1,600 steps (chosen by a second pilot), 5 seeds and 10 for full fine-tuning, plus the domain
 gap and two sweeps. 1K did not run (wrong metadata path, now fixed).
 
-- **`results_vm2/`**: the copied results; see `results_vm2/README.md`.
-- **`documents/results_explainer.html`**: charts of every scenario, seed-by-seed
+- **`results_archive/run2_vm/`**: the copied results; see `results_archive/run2_vm/README.md`.
+- **`documents/explainers/results_explainer.html`**: charts of every scenario, seed-by-seed
   comparisons, calibration, the sweeps, the domain gap, what is new and what to try next.
 
 Test accuracy, mean ± std over seeds:
@@ -300,7 +300,7 @@ Zero-shot CLIP (0) gets 17.5; the final layer on synthetic images only (S) gets 
 - **Domain gap:** proxy A-distance 2.00 for synthetic vs real (a linear probe separates them
   perfectly) and 1.99 for augmented vs real. Per species it doesn't predict the gain
   (|ρ| < 0.16, p > 0.4 for every pair).
-- **Which species gain** (`python -m pipelines.species_analysis --results results_vm2/final`):
+- **Which species gain** (`python -m pipelines.analysis.species_analysis --results results_archive/run2_vm/final`):
   the helper's gain on a species tracks how well the final layer trained on synthetic images
   alone (S) does on it: ρ = 0.65 for 3 − 1 and 0.68 for 8 − 4 (p < 0.001), still 0.68–0.69 with
   real-only accuracy held fixed. Mixing's gains barely do (0.19, 0.27), and helpers on augmented
@@ -314,14 +314,14 @@ Zero-shot CLIP (0) gets 17.5; the final layer on synthetic images only (S) gets 
 
 The first full run finished on 2026-12-12 on the GPU VM. It covers 15 scenarios (1K not run
 yet), 5 seeds each and 3 for full fine-tuning. The settings came from the learning-rate pilot
-in `after_generation.sh`: final layer lr 1e-2 for 1,800 steps, helper lr 1e-2 for 1,050
+in `scripts/after_generation.sh`: final layer lr 1e-2 for 1,800 steps, helper lr 1e-2 for 1,050
 steps, full fine-tuning lr 2e-5 for 850 steps.
 
-- **`results_vm/`**: the VM's `results/` folder, copied and committed (the VM's `results/` is
+- **`results_archive/run1_vm/`**: the VM's `results/` folder, copied and committed (the VM's `results/` is
   git-ignored). It holds one JSON per run, `summary.csv`, `summary_mean_std.csv`, `costs.csv`
   and the three learning-rate pilots in `pilot_lr_{low,mid,high}/pilot/`. See
-  `results_vm/README.md`.
-- **`documents/pipeline_explainer.html`, Results tab**: a summary of the findings, a chart of
+  `results_archive/run1_vm/README.md`.
+- **`documents/explainers/pipeline_explainer.html`, Results tab**: a summary of the findings, a chart of
   test accuracy, comparisons between scenarios seed by seed, cost tables, the pilot and the
   caveats. Open the file in a browser and choose **Results**, or add `#results` to its URL.
 
@@ -350,36 +350,13 @@ under-trained. With 3 seeds, the fine-tuning comparisons 5 vs 4 and 8 vs 5 are w
 noise. The runs record uncommitted changes on top of commit `5bba28d`. `costs.csv` records
 generation's GPU time as 0 s.
 
-## Next experiments
+## Not done
 
-The steps of `next_runs.sh` (step 6 above) all ran on 2026-12-13 except `extrareal` (1K),
-whose metadata path was wrong (fixed in `97df9cf`); results in `results_vm2/`, summarised in
-"Results" above.
+Every step of `scripts/next_runs.sh` has run (results in `results_archive/run2_vm/`). Follow-up
+analyses are listed in `documents/experiments_summary.md`. Left out:
 
-| Step in `next_runs.sh` | What | Output |
-|---|---|---|
-| `cost` | Adds DataDream's GPU times to `data/synthetic/cost.json` (training 13,633 s, generation 44,247 s) | `data/synthetic/cost.json` |
-| `lr` | Pilots the final layer and the helper at lr 3e-2, 1e-1 and 3e-1 and picks per model type (final layer 3e-2, 1,600 steps; helper stays 1e-2, 1,050 steps) | `pilot2_lr_*/`, `lr_choice.txt` |
-| `final` | Every scenario with the chosen rates: 5 seeds, 10 for full fine-tuning; calibration and per-species accuracy | `final/` |
-| `gap` | Proxy A-distance per species, joined with the per-species gains | `final/domain_gap*.csv` |
-| `weight` | 2 and 7 with the synthetic share of the loss at 0.1, 0.25, 0.75; `FINETUNE_SWEEPS=1` adds 5 (not run) | `loss_weight_<w>/` |
-| `subsets` | 2, 3, 7 and S with 50 and 100 synthetic images per species; `FINETUNE_SWEEPS=1` adds 5 and 8 (not run) | `synth_per_class_<n>/` |
-| `extrareal` | Splits with 32 and 64 real images per species, and 1K on each | not run yet: `STEPS=extrareal bash next_runs.sh` |
-
-Candidates after this run, with their reasoning, are in the "What to try next" section of
-`documents/results_explainer.html`:
-
-1. 1K (ready to run, about 30 min).
-2. The loss-weight sweep for full fine-tuning (`FINETUNE_SWEEPS=1`), to see whether a smaller
-   weight removes the calibration cost of mixing.
-3. Synthetic images improved: augmented like the real ones, degraded to match the real photos'
-   resolution and JPEG compression (then re-measure the gap), or filtered by correct label vs
-   by realism.
-4. Temperature scaling and reliability diagrams for 4, 5, 8, 8C (needs the runs redone with
-   their probabilities saved). A per-species helper weight, gated by each species'
-   synthetic-only accuracy on validation (see "Which species gain").
-5. Fewer real images (1 and 4 per species, DataDream retrained on each): where synthetic
-   images may beat augmentation. About 14 GPU-hours.
-
-Not planned: plain Stable Diffusion (2B, 3B), which needs a second ~12 h generation run, and
-4K, which 1K covers.
+- the loss-weight and synthetic-count sweeps for full fine-tuning (`FINETUNE_SWEEPS=1`);
+- fewer real images per species (1 or 4, with DataDream retrained on each), where synthetic
+  images might beat augmentation;
+- plain Stable Diffusion without DataDream (2B, 3B), and 4K, which 1K covers;
+- unknown-species detection and forgetting benchmarks (`documents/experiment_design.md`, section 7).

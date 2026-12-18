@@ -1,5 +1,14 @@
+# Versions from the local environment used for the analyses.
 clip @ git+https://github.com/openai/CLIP.git@d05afc436d78f1c48dc0dbf8e5980a9d471f35f6
-torch
-scikit-learn
-torchvision
-pandas
+torch==2.15.0
+torchvision==0.29.2
+numpy==2.5.5
+scipy==1.18.1
+pandas==3.1.2
+scikit-learn==1.10.0
+matplotlib==3.11.2
+pillow==13.0.0
+transformers           # CLIPSeg masks (background_test.py); 5.27 locally, 4.44.2 with DataDream (datadream.sh)
+modal==1.7.0           # only for scripts/modal_app.py
+# DataDream training and generation (and pipelines/data/synthetic_cost.py) also need diffusers,
+# peft and accelerate; scripts/datadream.sh installs them on the GPU machine.

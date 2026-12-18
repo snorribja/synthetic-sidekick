@@ -2,7 +2,7 @@
 
 Each helper step sees 32 augmented and 32 synthetic images. Asks the 2AS question for a helper:
 do synthetic images add anything once the helper already has augmented copies of the real photos?
-Compare with 3C. Needs data/augmented (python -m pipelines.make_augmented).
+Compare with 3C. Needs data/augmented (python -m pipelines.data.make_augmented).
 """
 from pipelines.runner import Scenario, main
 
